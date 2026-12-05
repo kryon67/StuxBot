@@ -1,3 +1,4 @@
+const { PermissionsBitField } = require('discord.js');
 const { embed, fail, LOGO } = require('../../lib/util');
 
 const CATEGORY_NAMES = {
@@ -36,8 +37,11 @@ module.exports = {
 		const e = embed()
 			.setAuthor({ iconURL: LOGO, name: 'Stux Bot' })
 			.setDescription(`Prefix: **${p}** (e.g. \`${p} ban @user\`) or use **/**.\nHelp for one command: \`${p} help <command>\``);
+		// Only list what this member can actually use (staff commands stay hidden from members)
+		const perms = ctx.member?.permissions;
+		const canUse = c => !c.perms?.length || (perms && c.perms.every(p => perms.has(PermissionsBitField.Flags[p] ?? p)));
 		const byCat = {};
-		for (const c of ctx.client.commands.values()) (byCat[c.category] ??= []).push(`\`${c.name}\``);
+		for (const c of ctx.client.commands.values()) if (canUse(c)) (byCat[c.category] ??= []).push(`\`${c.name}\``);
 		for (const [cat, title] of Object.entries(CATEGORY_NAMES)) {
 			if (byCat[cat]) e.addFields({ name: title, value: byCat[cat].join(' ') });
 		}

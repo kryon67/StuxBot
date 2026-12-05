@@ -76,4 +76,49 @@ async function findImage(ctx, attachment) {
 	return null;
 }
 
-module.exports = { findImage, forEmoji, forSticker, imageFrom, repliedImage };
+// ---------------------------------------------------------------------------
+// Media pickers for st gif / stealemoji / stealsticker
+// ---------------------------------------------------------------------------
+
+const VIDEO_EXT = /\.(mp4|mov|webm|mkv|m4v)(\?|$)/i;
+
+// Custom emojis written in a text: [{ animated, id, name, url }]
+function emojisIn(text = '') {
+	return [...text.matchAll(/<(a?):(\w{2,32}):(\d{17,20})>/g)].map(([, a, name, id]) => ({
+		animated: !!a,
+		id,
+		name,
+		url: `https://cdn.discordapp.com/emojis/${id}.${a ? 'gif' : 'png'}?size=512`,
+	}));
+}
+
+// First image, video, sticker or custom emoji in a message: { url, kind: 'image' | 'video' | 'apng' }
+function mediaFrom(msg) {
+	const file = msg.attachments.find(a => a.contentType?.startsWith('video/') || VIDEO_EXT.test(a.name ?? ''));
+	if (file) return { kind: 'video', url: file.url };
+	const st = msg.stickers.first();
+	if (st) {
+		if (st.format === 3) return { error: 'That sticker is a Lottie animation, it can\'t be turned into a GIF.' };
+		return { kind: st.format === 2 ? 'apng' : 'image', url: st.url };
+	}
+	const vid = msg.embeds.find(e => e.video?.url);
+	if (vid) return { kind: 'video', url: vid.video.url };
+	const img = imageFrom(msg);
+	if (img) return { kind: 'image', url: img };
+	const emoji = emojisIn(msg.content)[0];
+	if (emoji) return { kind: 'image', url: emoji.url };
+	return null;
+}
+
+// Ask the user to send something and wait for their next message (30s)
+async function waitForMessage(ctx, prompt, test) {
+	await ctx.reply({ embeds: [require('./util').embed().setDescription(`⏳ ${prompt} (30s)`)] });
+	const got = await ctx.channel.awaitMessages({
+		filter: m => m.author.id === ctx.user.id && !!test(m),
+		max: 1,
+		time: 30e3,
+	}).catch(() => null);
+	return got?.first() ?? null;
+}
+
+module.exports = { emojisIn, findImage, forEmoji, forSticker, imageFrom, mediaFrom, repliedImage, waitForMessage };
