@@ -48,6 +48,40 @@ const DEFAULT_CONFIG = {
 
 const cache = new Map();
 
+// Old Spanish defaults that servers saved before the bot went English; swap them on load
+const OLD_DEFAULTS = {
+	boost: {
+		description: ['Gracias por apoyar a **{server}**. Ahora tenemos **{boosts}** boosts.'],
+		message: ['{user} acaba de boostear **{server}**! 💜'],
+		title: ['¡Nuevo boost!'],
+	},
+	leave: {
+		message: ['**{username}** salió del servidor. Ahora somos **{count}**.'],
+	},
+	welcome: {
+		description: [],
+		message: [],
+		title: [],
+	},
+};
+
+// Returns true if anything was translated
+function translateOld(config) {
+	let changed = false;
+	for (const [section, fields] of Object.entries(OLD_DEFAULTS)) {
+		for (const [key, olds] of Object.entries(fields)) {
+			const value = config[section]?.[key];
+			if (typeof value !== 'string') continue;
+			// Exact old default, or anything still written in Spanish-only words
+			if (olds.includes(value) || /acaba de|bienvenid|salió del|gracias por|ahora (somos|tenemos)|¡nuevo/i.test(value)) {
+				config[section][key] = DEFAULT_CONFIG[section][key];
+				changed = true;
+			}
+		}
+	}
+	return changed;
+}
+
 async function init() {
 	await pool.query(`
 		CREATE TABLE IF NOT EXISTS guild_config (
@@ -96,6 +130,9 @@ async function getConfig(guildId) {
 	if (cache.has(guildId)) return cache.get(guildId);
 	const { rows } = await pool.query('SELECT data FROM guild_config WHERE guild_id = $1', [guildId]);
 	const config = merge(DEFAULT_CONFIG, rows[0]?.data ?? {});
+	if (rows[0] && translateOld(config)) {
+		await pool.query('UPDATE guild_config SET data = $2 WHERE guild_id = $1', [guildId, config]);
+	}
 	cache.set(guildId, config);
 	return config;
 }
