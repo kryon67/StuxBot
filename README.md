@@ -26,6 +26,6 @@ Prefix: **`st`** (e.g. `st ban @user`). Every command also works with **`/`**, e
 
 ## Deploy (Railway)
 
-Variables: `DISCORD_TOKEN`, `DATABASE_URL` (Postgres), `GEMINI_API_KEY` (for `st edit`, optional `GEMINI_IMAGE_MODEL`). The Docker image includes ffmpeg and yt-dlp.
+Variables: `DISCORD_TOKEN`, `DATABASE_URL` (Postgres), `CF_ACCOUNT_ID` + `CF_API_TOKEN` (free Cloudflare Workers AI for `st edit`; or `GEMINI_API_KEY`, paid). The Docker image includes ffmpeg and yt-dlp.
 
 The bot needs the **Server Members** and **Message Content** intents enabled in the Developer Portal.

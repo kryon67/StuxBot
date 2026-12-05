@@ -1,13 +1,52 @@
 const { AttachmentBuilder } = require('discord.js');
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const { findImage } = require('../../lib/image');
 const { fail, info } = require('../../lib/util');
 
-// AI image editing with Google Gemini ("Nano Banana")
+// AI image editing. Free: Cloudflare Workers AI (FLUX.2 klein). Paid option: Google Gemini.
+const CF_MODEL = process.env.CF_IMAGE_MODEL || '@cf/black-forest-labs/flux-2-klein-4b';
+const hasCloudflare = () => process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN;
+
+// Cloudflare wants input images under 512x512; output keeps the same shape, up to 1024
+async function cloudflareEdit(imageUrl, prompt) {
+	const res = await fetch(imageUrl);
+	if (!res.ok) throw new Error('couldn\'t download the image');
+	const img = await loadImage(Buffer.from(await res.arrayBuffer()));
+	const fit = max => {
+		const k = Math.min(1, max / Math.max(img.width, img.height));
+		// Sizes in steps of 16 keep the model happy
+		return [Math.max(64, Math.floor((img.width * k) / 16) * 16), Math.max(64, Math.floor((img.height * k) / 16) * 16)];
+	};
+	const [iw, ih] = fit(512);
+	const canvas = createCanvas(iw, ih);
+	canvas.getContext('2d').drawImage(img, 0, 0, iw, ih);
+	const [ow, oh] = fit(1024);
+
+	const form = new FormData();
+	form.append('prompt', prompt);
+	form.append('input_image_0', new Blob([canvas.toBuffer('image/png')], { type: 'image/png' }), 'input.png');
+	form.append('width', String(Math.max(ow, 256)));
+	form.append('height', String(Math.max(oh, 256)));
+
+	const api = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/${CF_MODEL}`, {
+		body: form,
+		headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}` },
+		method: 'POST',
+	});
+	const json = await api.json().catch(() => ({}));
+	if (!api.ok || !json.result?.image) {
+		const msg = json.errors?.[0]?.message ?? `AI error ${api.status}`;
+		if (/limit|quota|neurons|4006/i.test(msg)) throw new Error('the free daily limit was used up, try again tomorrow');
+		throw new Error(msg.slice(0, 300));
+	}
+	return { buffer: Buffer.from(json.result.image, 'base64'), ext: 'png' };
+}
+
 const MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image';
 const COOLDOWN = 20e3;
 const lastUse = new Map();
 
-async function aiEdit(imageUrl, prompt) {
+async function geminiEdit(imageUrl, prompt) {
 	const res = await fetch(imageUrl);
 	if (!res.ok) throw new Error('couldn\'t download the image');
 	const mimeType = (res.headers.get('content-type') || 'image/png').split(';')[0];
@@ -51,7 +90,7 @@ module.exports = {
 		{ name: 'image', type: 'attachment', description: 'Image (default: last image in the channel)' },
 	],
 	async run(ctx) {
-		if (!process.env.GEMINI_API_KEY) return ctx.reply(fail('AI editing isn\'t set up yet (missing GEMINI_API_KEY).'));
+		if (!hasCloudflare() && !process.env.GEMINI_API_KEY) return ctx.reply(fail('AI editing isn\'t set up yet (missing CF_ACCOUNT_ID and CF_API_TOKEN).'));
 		const wait = (lastUse.get(ctx.user.id) ?? 0) + COOLDOWN - Date.now();
 		if (wait > 0) return ctx.reply(fail(`Wait ${Math.ceil(wait / 1000)}s before editing again.`));
 
@@ -63,7 +102,7 @@ module.exports = {
 		await ctx.defer();
 		await ctx.reply(info('🎨 Editing with AI...'));
 		try {
-			const { buffer, ext } = await aiEdit(url, prompt);
+			const { buffer, ext } = hasCloudflare() ? await cloudflareEdit(url, prompt) : await geminiEdit(url, prompt);
 			const file = new AttachmentBuilder(buffer, { name: `edit.${ext}` });
 			return ctx.reply({ content: `🎨 **${prompt.slice(0, 150)}**\nRequested by ${ctx.user}`, embeds: [], files: [file] });
 		} catch (err) {
