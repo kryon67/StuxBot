@@ -134,6 +134,7 @@ client.on('interactionCreate', async interaction => {
 
 client.once('clientReady', async () => {
 	console.log(`Connected as ${client.user.tag} in ${client.guilds.cache.size} servers`);
+	console.log(`Invite: https://discord.com/oauth2/authorize?client_id=${client.user.id}&scope=bot%20applications.commands&permissions=8`);
 	client.user.setActivity('st help | /help', { type: ActivityType.Watching });
 
 	// Register slash commands globally
