@@ -7,7 +7,7 @@ const { fail } = require('../../lib/util');
 // Split text into lines that fit, shrinking the font if needed
 function layout(ctx, text, width, maxHeight, start) {
 	for (let size = start; size >= 14; size -= 2) {
-		ctx.font = `${size}px StuxBold, sans-serif`;
+		ctx.font = `${size}px StuxBold, StuxEmoji, sans-serif`;
 		const lines = [];
 		let line = '';
 		for (const word of text.split(/\s+/)) {

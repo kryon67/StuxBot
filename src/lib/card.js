@@ -13,6 +13,9 @@ for (const p of FONT_PATHS) {
 		break;
 	}
 }
+// Color emoji font so emojis like 💜 draw instead of a box
+const EMOJI_PATH = '/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf';
+if (fs.existsSync(EMOJI_PATH)) GlobalFonts.registerFromPath(EMOJI_PATH, 'StuxEmoji');
 
 const W = 1100;
 const H = 360;
@@ -68,7 +71,7 @@ function drawDefaultBackground(ctx) {
 function fitText(ctx, text, maxWidth, size) {
 	let s = size;
 	do {
-		ctx.font = `${s}px StuxBold, sans-serif`;
+		ctx.font = `${s}px StuxBold, StuxEmoji, sans-serif`;
 		if (ctx.measureText(text).width <= maxWidth) break;
 		s -= 2;
 	} while (s > 14);
