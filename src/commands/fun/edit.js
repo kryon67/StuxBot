@@ -5,7 +5,25 @@ const { fail, info } = require('../../lib/util');
 
 // AI image editing. Free: Cloudflare Workers AI (FLUX.2 klein). Paid option: Google Gemini.
 const CF_MODEL = process.env.CF_IMAGE_MODEL || '@cf/black-forest-labs/flux-2-klein-4b';
-const hasCloudflare = () => process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN;
+const hasCloudflare = () => !!process.env.CF_API_TOKEN;
+
+// The account ID is optional: if it's missing, ask Cloudflare which account the token belongs to
+let accountId = process.env.CF_ACCOUNT_ID || null;
+async function getAccountId() {
+	if (accountId) return accountId;
+	const res = await fetch('https://api.cloudflare.com/client/v4/accounts', {
+		headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}` },
+	});
+	const json = await res.json().catch(() => ({}));
+	accountId = json.result?.[0]?.id ?? null;
+	if (!accountId) throw new Error('couldn\'t find the Cloudflare account, add CF_ACCOUNT_ID in Railway');
+	return accountId;
+}
+if (process.env.CF_API_TOKEN) {
+	getAccountId()
+		.then(() => console.log('[edit] Cloudflare AI ready'))
+		.catch(err => console.error('[edit]', err.message));
+}
 
 // Cloudflare wants input images under 512x512; output keeps the same shape, up to 1024
 async function cloudflareEdit(imageUrl, prompt) {
@@ -28,7 +46,7 @@ async function cloudflareEdit(imageUrl, prompt) {
 	form.append('width', String(Math.max(ow, 256)));
 	form.append('height', String(Math.max(oh, 256)));
 
-	const api = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/${CF_MODEL}`, {
+	const api = await fetch(`https://api.cloudflare.com/client/v4/accounts/${await getAccountId()}/ai/run/${CF_MODEL}`, {
 		body: form,
 		headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}` },
 		method: 'POST',
@@ -90,7 +108,7 @@ module.exports = {
 		{ name: 'image', type: 'attachment', description: 'Image (default: last image in the channel)' },
 	],
 	async run(ctx) {
-		if (!hasCloudflare() && !process.env.GEMINI_API_KEY) return ctx.reply(fail('AI editing isn\'t set up yet (missing CF_ACCOUNT_ID and CF_API_TOKEN).'));
+		if (!hasCloudflare() && !process.env.GEMINI_API_KEY) return ctx.reply(fail('AI editing isn\'t set up yet (missing CF_API_TOKEN).'));
 		const wait = (lastUse.get(ctx.user.id) ?? 0) + COOLDOWN - Date.now();
 		if (wait > 0) return ctx.reply(fail(`Wait ${Math.ceil(wait / 1000)}s before editing again.`));
 
