@@ -1,4 +1,4 @@
-const { forEmoji } = require('../../lib/image');
+const { forEmoji, repliedImage } = require('../../lib/image');
 const { ok, fail } = require('../../lib/util');
 
 module.exports = {
@@ -22,7 +22,8 @@ module.exports = {
 		const link = text.match(/https?:\/\/\S+/i)?.[0];
 		const url = ctx.get('image')?.url
 			?? (custom ? `https://cdn.discordapp.com/emojis/${custom[2]}.${custom[1] ? 'gif' : 'png'}` : null)
-			?? link;
+			?? link
+			?? await repliedImage(ctx);
 		if (!url) return ctx.reply(fail(`Attach an image. Example: \`${ctx.prefix} emoji ${name}\` with a photo.`));
 
 		await ctx.defer();

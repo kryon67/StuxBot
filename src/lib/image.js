@@ -52,6 +52,13 @@ function imageFrom(msg) {
 	return null;
 }
 
+// Image in the message this one replies to (null if none)
+async function repliedImage(ctx) {
+	if (!ctx.message?.reference?.messageId) return null;
+	const ref = await ctx.message.fetchReference().catch(() => null);
+	return ref ? imageFrom(ref) : null;
+}
+
 // Image for a command: attachment > replied message > last image in the channel
 async function findImage(ctx, attachment) {
 	if (attachment?.url) return attachment.url;
@@ -69,4 +76,4 @@ async function findImage(ctx, attachment) {
 	return null;
 }
 
-module.exports = { findImage, forEmoji, forSticker, imageFrom };
+module.exports = { findImage, forEmoji, forSticker, imageFrom, repliedImage };

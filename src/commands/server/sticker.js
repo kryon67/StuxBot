@@ -1,4 +1,4 @@
-const { forSticker } = require('../../lib/image');
+const { forSticker, repliedImage } = require('../../lib/image');
 const { ok, fail } = require('../../lib/util');
 
 module.exports = {
@@ -19,7 +19,7 @@ module.exports = {
 		name = name.slice(0, 30);
 		if (name.length < 2) return ctx.reply(fail('The name needs at least 2 characters.'));
 
-		const url = ctx.get('image')?.url ?? link;
+		const url = ctx.get('image')?.url ?? link ?? await repliedImage(ctx);
 		if (!url) return ctx.reply(fail(`Attach an image. Example: \`${ctx.prefix} sticker ${name}\` with a photo.`));
 
 		await ctx.defer();
