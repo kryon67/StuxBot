@@ -4,22 +4,22 @@ const { ok, fail } = require('../../lib/util');
 
 module.exports = {
 	name: 'kick',
-	description: 'Expulsa a un miembro del servidor',
-	usage: '@usuario [razón]',
+	description: 'Kick a member from the server',
+	usage: '@user [reason]',
 	perms: ['KickMembers'],
 	options: [
-		{ name: 'usuario', type: 'member', required: true, description: 'Miembro a expulsar' },
-		{ name: 'razon', type: 'string', rest: true, description: 'Razón' },
+		{ name: 'user', type: 'member', required: true, description: 'Member to kick' },
+		{ name: 'reason', type: 'string', rest: true, description: 'Reason' },
 	],
 	async run(ctx) {
-		const member = ctx.get('usuario');
-		const reason = ctx.get('razon') || 'Sin razón';
-		const err = canAct(ctx, member, 'expulsar');
+		const member = ctx.get('user');
+		const reason = ctx.get('reason') || 'No reason';
+		const err = canAct(ctx, member, 'kick');
 		if (err) return ctx.reply(fail(err));
-		if (!member.kickable) return ctx.reply(fail('No puedo expulsar a esa persona (mi rol está más abajo).'));
+		if (!member.kickable) return ctx.reply(fail('I can\'t kick that member (my role is lower).'));
 		await notify(member.user, ctx.guild, 'kick', reason);
 		await member.kick(`${ctx.user.tag}: ${reason}`);
 		modLog(ctx.guild, { action: 'Kick', moderator: ctx.user, reason, target: member.user });
-		return ctx.reply(ok(`**${member.user.tag}** fue expulsado. Razón: ${reason}`));
+		return ctx.reply(ok(`**${member.user.tag}** was kicked. Reason: ${reason}`));
 	},
 };

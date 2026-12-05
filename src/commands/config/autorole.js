@@ -3,24 +3,27 @@ const { ok, fail, info } = require('../../lib/util');
 
 module.exports = {
 	name: 'autorole',
-	description: 'Roles que se dan solos al entrar (agrega o quita con el mismo comando)',
-	usage: '<@rol|lista|reset>',
+	aliases: ['roleadd', 'joinrole'],
+	description: 'Role given automatically to everyone who joins (same command again removes it)',
+	usage: '@role   (no role = show the list)',
 	perms: ['ManageRoles'],
-	options: [{ name: 'rol', type: 'role', description: 'Rol a agregar o quitar (vacío = ver lista)' }],
+	extra: 'Example: `st roleadd @Member` → everyone who joins gets @Member. `st autorole reset` clears the list.',
+	options: [{ name: 'role', type: 'role', description: 'Role to add or remove (empty = show list)' }],
 	async run(ctx) {
-		const role = ctx.get('rol');
+		const role = ctx.get('role');
 		const id = ctx.guild.id;
 		const current = (await db.getConfig(id)).autoroles ?? [];
 		if (!role) {
-			if (ctx.message && /reset/i.test(ctx.message.content)) {
+			if (ctx.message && /\breset\b/i.test(ctx.message.content)) {
 				await db.updateConfig(id, { autoroles: [] });
-				return ctx.reply(ok('Autoroles borrados.'));
+				return ctx.reply(ok('Join roles cleared.'));
 			}
-			return ctx.reply(info(current.length ? `Autoroles: ${current.map(r => `<@&${r}>`).join(' ')}` : 'No hay autoroles.'));
+			return ctx.reply(info(current.length ? `Join roles: ${current.map(r => `<@&${r}>`).join(' ')}` : 'No join roles set.'));
 		}
-		if (!role.editable) return ctx.reply(fail('Ese rol está arriba del mío; súbeme de rol primero.'));
-		const next = current.includes(role.id) ? current.filter(r => r !== role.id) : [...current, role.id];
+		if (!role.editable) return ctx.reply(fail('That role is above mine. Move my role higher first.'));
+		const had = current.includes(role.id);
+		const next = had ? current.filter(r => r !== role.id) : [...current, role.id];
 		await db.updateConfig(id, { autoroles: next });
-		return ctx.reply(ok(current.includes(role.id) ? `Quité ${role} de los autoroles.` : `Ahora ${role} se da al entrar.`));
+		return ctx.reply(ok(had ? `${role} will no longer be given on join.` : `Everyone who joins will now get ${role}.`));
 	},
 };

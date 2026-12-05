@@ -20,11 +20,11 @@ function modLog(guild, { action, target, moderator, reason, extra }) {
 	return sendLog(guild, e => {
 		e.setTitle(`🛡️ ${action}`)
 			.addFields(
-				{ inline: true, name: 'Usuario', value: target ? `${target} (\`${target.id}\`)` : '—' },
-				{ inline: true, name: 'Moderador', value: moderator ? `${moderator}` : '—' },
-				{ name: 'Razón', value: reason || 'Sin razón' },
+				{ inline: true, name: 'User', value: target ? `${target} (\`${target.id}\`)` : '—' },
+				{ inline: true, name: 'Moderator', value: moderator ? `${moderator}` : '—' },
+				{ name: 'Reason', value: reason || 'No reason' },
 			);
-		if (extra) e.addFields({ name: 'Detalles', value: extra });
+		if (extra) e.addFields({ name: 'Details', value: extra });
 		return e;
 	});
 }

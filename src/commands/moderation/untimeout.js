@@ -4,16 +4,16 @@ const { ok, fail } = require('../../lib/util');
 module.exports = {
 	name: 'untimeout',
 	aliases: ['unmute'],
-	description: 'Quita el timeout a un miembro',
-	usage: '@usuario',
+	description: 'Remove a member\'s timeout',
+	usage: '@user',
 	perms: ['ModerateMembers'],
-	options: [{ name: 'usuario', type: 'member', required: true, description: 'Miembro' }],
+	options: [{ name: 'user', type: 'member', required: true, description: 'Member' }],
 	async run(ctx) {
-		const member = ctx.get('usuario');
-		if (!member) return ctx.reply(fail('No encontré a ese miembro.'));
-		if (!member.isCommunicationDisabled()) return ctx.reply(fail('Esa persona no está silenciada.'));
-		await member.timeout(null, `Quitado por ${ctx.user.tag}`);
+		const member = ctx.get('user');
+		if (!member) return ctx.reply(fail('I couldn\'t find that member.'));
+		if (!member.isCommunicationDisabled()) return ctx.reply(fail('That member is not timed out.'));
+		await member.timeout(null, `Removed by ${ctx.user.tag}`);
 		modLog(ctx.guild, { action: 'Untimeout', moderator: ctx.user, target: member.user });
-		return ctx.reply(ok(`**${member.user.tag}** ya puede hablar.`));
+		return ctx.reply(ok(`**${member.user.tag}** can talk again.`));
 	},
 };

@@ -65,18 +65,18 @@ function missingPerms(member, command) {
 async function execute(command, ctx) {
 	const missing = missingPerms(ctx.member, command);
 	if (missing.length) {
-		return ctx.reply(fail(`No tienes permiso para usar esto (necesitas: ${missing.join(', ')}).`), { ephemeral: true });
+		return ctx.reply(fail(`You don't have permission to use this (needs: ${missing.join(', ')}).`), { ephemeral: true });
 	}
 	for (const o of command.options ?? []) {
 		if (o.required && (ctx.get(o.name) === null || ctx.get(o.name) === undefined)) {
-			return ctx.reply(fail(`Falta **${o.name}**. Uso: \`${ctx.prefix} ${command.name} ${command.usage ?? ''}\``));
+			return ctx.reply(fail(`Missing **${o.name}**. Usage: \`${ctx.prefix} ${command.name} ${command.usage ?? ''}\``));
 		}
 	}
 	try {
 		await command.run(ctx);
 	} catch (err) {
 		console.error(`[command ${command.name}]`, err);
-		await ctx.reply(fail(`Error: ${err.message?.slice(0, 300) ?? 'desconocido'}`)).catch(() => {});
+		await ctx.reply(fail(`Error: ${err.message?.slice(0, 300) ?? 'unknown'}`)).catch(() => {});
 	}
 }
 
@@ -127,7 +127,7 @@ client.on('interactionCreate', async interaction => {
 	} catch (err) {
 		console.error('[interactionCreate]', err);
 		if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
-			interaction.reply({ ...fail('Algo salió mal.'), flags: 64 }).catch(() => {});
+			interaction.reply({ ...fail('Something went wrong.'), flags: 64 }).catch(() => {});
 		}
 	}
 });

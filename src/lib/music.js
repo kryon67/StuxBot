@@ -36,7 +36,7 @@ async function resolve(query) {
 			lastErr = err;
 		}
 	}
-	throw lastErr ?? new Error('No encontré esa canción.');
+	throw lastErr ?? new Error('Song not found.');
 }
 
 function createStream(track, volume) {
@@ -60,11 +60,11 @@ function killProcs(q) {
 
 function nowPlayingEmbed(track) {
 	const e = embed(COLORS.primary)
-		.setTitle('🎵 Sonando ahora')
+		.setTitle('🎵 Now playing')
 		.setDescription(`[${track.title}](${track.url})`)
 		.addFields(
-			{ inline: true, name: 'Duración', value: track.duration ? formatDuration(track.duration * 1000) : 'En vivo' },
-			{ inline: true, name: 'Pedido por', value: `<@${track.requestedBy}>` },
+			{ inline: true, name: 'Duration', value: track.duration ? formatDuration(track.duration * 1000) : 'Live' },
+			{ inline: true, name: 'Requested by', value: `<@${track.requestedBy}>` },
 		);
 	if (track.thumbnail) e.setThumbnail(track.thumbnail);
 	return e;
@@ -82,7 +82,7 @@ async function playNext(q) {
 	}
 	if (!q.current) {
 		q.idleTimer = setTimeout(() => destroy(q.guildId), 120e3);
-		q.textChannel?.send({ embeds: [embed().setDescription('✅ Se acabó la cola. Me salgo en 2 minutos si no pones más.')] }).catch(() => {});
+		q.textChannel?.send({ embeds: [embed().setDescription('✅ Queue finished. I\'ll leave in 2 minutes if nothing else is added.')] }).catch(() => {});
 		return;
 	}
 	clearTimeout(q.idleTimer);
@@ -124,7 +124,7 @@ async function getQueue(ctx, voiceChannel) {
 	player.on(AudioPlayerStatus.Idle, () => playNext(q).catch(err => console.error('[music]', err)));
 	player.on('error', err => {
 		console.error('[music player]', err.message);
-		q.textChannel?.send({ embeds: [embed(COLORS.error).setDescription('❌ Falló la canción, paso a la siguiente.')] }).catch(() => {});
+		q.textChannel?.send({ embeds: [embed(COLORS.error).setDescription('❌ That song failed, skipping to the next one.')] }).catch(() => {});
 	});
 	connection.on(VoiceConnectionStatus.Disconnected, async () => {
 		try {

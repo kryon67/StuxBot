@@ -6,11 +6,11 @@ module.exports = {
 	async run(client, message) {
 		if (!message.guild || message.author?.bot || !message.content) return;
 		await sendLog(message.guild, e => e
-			.setTitle('🗑️ Mensaje borrado')
+			.setTitle('🗑️ Message deleted')
 			.addFields(
-				{ inline: true, name: 'Autor', value: `${message.author}` },
-				{ inline: true, name: 'Canal', value: `${message.channel}` },
-				{ name: 'Contenido', value: message.content.slice(0, 1000) },
+				{ inline: true, name: 'Author', value: `${message.author}` },
+				{ inline: true, name: 'Channel', value: `${message.channel}` },
+				{ name: 'Content', value: message.content.slice(0, 1000) },
 			));
 	},
 };

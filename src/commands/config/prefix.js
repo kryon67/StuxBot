@@ -3,14 +3,14 @@ const { ok, fail } = require('../../lib/util');
 
 module.exports = {
 	name: 'prefix',
-	description: 'Cambia el prefijo del bot (por defecto: st)',
-	usage: '<nuevo prefijo>',
+	description: 'Change the bot prefix (default: st)',
+	usage: '<new prefix>',
 	perms: ['ManageGuild'],
-	options: [{ name: 'prefijo', type: 'string', required: true, description: 'Nuevo prefijo, ej. st' }],
+	options: [{ name: 'prefix', type: 'string', required: true, description: 'New prefix, e.g. st' }],
 	async run(ctx) {
-		const p = ctx.get('prefijo').trim();
-		if (!p || p.length > 5 || /\s/.test(p)) return ctx.reply(fail('El prefijo debe tener de 1 a 5 caracteres y sin espacios.'));
+		const p = ctx.get('prefix').trim();
+		if (!p || p.length > 5 || /\s/.test(p)) return ctx.reply(fail('The prefix must be 1-5 characters with no spaces.'));
 		await db.updateConfig(ctx.guild.id, { prefix: p });
-		return ctx.reply(ok(`Prefijo cambiado a **${p}**. Ejemplo: \`${p} help\``));
+		return ctx.reply(ok(`Prefix changed to **${p}**. Example: \`${p} help\``));
 	},
 };

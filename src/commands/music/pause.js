@@ -3,12 +3,12 @@ const { ok, fail } = require('../../lib/util');
 
 module.exports = {
 	name: 'pause',
-	description: 'Pausa la música',
+	description: 'Pause the music',
 	options: [],
 	async run(ctx) {
 		const q = music.queues.get(ctx.guild.id);
-		if (!q?.current) return ctx.reply(fail('No hay nada sonando.'));
+		if (!q?.current) return ctx.reply(fail('Nothing is playing.'));
 		q.player.pause();
-		return ctx.reply(ok('⏸️ Pausado.'));
+		return ctx.reply(ok('⏸️ Paused.'));
 	},
 };

@@ -2,13 +2,13 @@ const { ok } = require('../../lib/util');
 
 module.exports = {
 	name: 'lock',
-	description: 'Bloquea el canal para que nadie pueda escribir',
-	usage: '[#canal]',
+	description: 'Lock the channel so nobody can talk',
+	usage: '[#channel]',
 	perms: ['ManageChannels'],
-	options: [{ name: 'canal', type: 'channel', description: 'Canal (por defecto este)' }],
+	options: [{ name: 'channel', type: 'channel', description: 'Channel (default: this one)' }],
 	async run(ctx) {
-		const channel = ctx.get('canal') || ctx.channel;
-		await channel.permissionOverwrites.edit(ctx.guild.roles.everyone, { SendMessages: false }, { reason: `Lock por ${ctx.user.tag}` });
-		return ctx.reply(ok(`🔒 ${channel} bloqueado.`));
+		const channel = ctx.get('channel') || ctx.channel;
+		await channel.permissionOverwrites.edit(ctx.guild.roles.everyone, { SendMessages: false }, { reason: `Lock by ${ctx.user.tag}` });
+		return ctx.reply(ok(`🔒 ${channel} locked.`));
 	},
 };

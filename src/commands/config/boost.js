@@ -1,54 +1,49 @@
 const db = require('../../lib/db');
-const { buildBoost } = require('../../lib/welcome');
 const { ok, fail, parseColor } = require('../../lib/util');
 
 module.exports = {
 	name: 'boost',
-	description: 'Configura el mensaje cuando alguien boostea el servidor',
-	usage: '<on|off|canal|mensaje|titulo|descripcion|color|test> [valor]',
+	description: 'Set up the message sent when someone boosts the server',
+	usage: '<on|off|channel|message|title|description|color> [value]',
 	perms: ['ManageGuild'],
-	extra: 'Variables: `{user}` `{username}` `{server}` `{boosts}`',
+	extra: 'Variables: `{user}` `{username}` `{server}` `{boosts}` · Preview it with `st test1`.',
 	options: [
-		{ name: 'accion', type: 'string', required: true, choices: ['on', 'off', 'canal', 'mensaje', 'titulo', 'descripcion', 'color', 'test'], description: 'Qué cambiar' },
-		{ name: 'valor', type: 'string', rest: true, description: 'Nuevo valor' },
+		{ name: 'action', type: 'string', required: true, choices: ['on', 'off', 'channel', 'message', 'title', 'description', 'color'], description: 'What to change' },
+		{ name: 'value', type: 'string', rest: true, description: 'New value' },
 	],
 	async run(ctx) {
-		const action = ctx.get('accion').toLowerCase();
-		const value = ctx.get('valor')?.trim() ?? '';
+		const action = ctx.get('action').toLowerCase();
+		const value = ctx.get('value')?.trim() ?? '';
 		const id = ctx.guild.id;
 		const b = (await db.getConfig(id)).boost;
 		switch (action) {
 			case 'on':
-				if (!b.channel) return ctx.reply(fail(`Primero elige el canal: \`${ctx.prefix} boost canal #canal\``));
+				if (!b.channel) return ctx.reply(fail(`Pick a channel first: \`${ctx.prefix} boost channel #channel\``));
 				await db.updateConfig(id, { boost: { enabled: true } });
-				return ctx.reply(ok('Mensajes de boost **activados**.'));
+				return ctx.reply(ok('Boost messages **enabled**.'));
 			case 'off':
 				await db.updateConfig(id, { boost: { enabled: false } });
-				return ctx.reply(ok('Mensajes de boost **desactivados**.'));
-			case 'canal': {
+				return ctx.reply(ok('Boost messages **disabled**.'));
+			case 'channel': {
 				const chId = value.match(/(\d{17,20})/)?.[1];
 				const channel = chId && ctx.guild.channels.cache.get(chId);
-				if (!channel?.isTextBased()) return ctx.reply(fail('Menciona un canal de texto.'));
+				if (!channel?.isTextBased()) return ctx.reply(fail('Mention a text channel.'));
 				await db.updateConfig(id, { boost: { channel: channel.id, enabled: true } });
-				return ctx.reply(ok(`Los boosts se anunciarán en ${channel}.`));
+				return ctx.reply(ok(`Boosts will be announced in ${channel}.`));
 			}
-			case 'mensaje':
-			case 'titulo':
-			case 'descripcion': {
-				const key = { descripcion: 'description', mensaje: 'message', titulo: 'title' }[action];
-				await db.updateConfig(id, { boost: { [key]: value || null } });
-				return ctx.reply(ok(`${action} actualizado.`));
-			}
+			case 'message':
+			case 'title':
+			case 'description':
+				await db.updateConfig(id, { boost: { [action]: value || null } });
+				return ctx.reply(ok(`Boost ${action} updated.`));
 			case 'color': {
 				const c = parseColor(value);
-				if (!c) return ctx.reply(fail('Usa un color hex, ej. #F47FFF'));
+				if (!c) return ctx.reply(fail('Use a hex color, e.g. #F47FFF'));
 				await db.updateConfig(id, { boost: { color: c } });
-				return ctx.reply(ok(`Color cambiado a **${c}**.`));
+				return ctx.reply(ok(`Color changed to **${c}**.`));
 			}
-			default: {
-				await ctx.defer();
-				return ctx.reply(await buildBoost(ctx.member, b));
-			}
+			default:
+				return ctx.reply(fail('Unknown action.'));
 		}
 	},
 };

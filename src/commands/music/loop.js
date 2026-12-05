@@ -4,14 +4,14 @@ const { ok, fail } = require('../../lib/util');
 module.exports = {
 	name: 'loop',
 	aliases: ['repeat'],
-	description: 'Repite: off, cancion o cola',
-	usage: '<off|cancion|cola>',
-	options: [{ name: 'modo', type: 'string', required: true, choices: ['off', 'cancion', 'cola'], description: 'Modo de repetición' }],
+	description: 'Repeat: off, track or queue',
+	usage: '<off|track|queue>',
+	options: [{ name: 'mode', type: 'string', required: true, choices: ['off', 'track', 'queue'], description: 'Loop mode' }],
 	async run(ctx) {
 		const q = music.queues.get(ctx.guild.id);
-		if (!q) return ctx.reply(fail('No estoy poniendo música.'));
-		const mode = { cancion: 'track', cola: 'queue', off: 'off' }[ctx.get('modo')];
+		if (!q) return ctx.reply(fail('I\'m not playing music.'));
+		const mode = ctx.get('mode');
 		q.loop = mode;
-		return ctx.reply(ok(`🔁 Loop: **${ctx.get('modo')}**.`));
+		return ctx.reply(ok(`🔁 Loop: **${mode}**.`));
 	},
 };

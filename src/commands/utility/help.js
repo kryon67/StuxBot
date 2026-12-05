@@ -1,39 +1,40 @@
 const { embed, fail, LOGO } = require('../../lib/util');
 
 const CATEGORY_NAMES = {
-	config: '⚙️ Configuración',
+	moderation: '🛡️ Moderation',
+	config: '⚙️ Setup',
+	server: '😀 Emojis & Stickers',
+	utility: '🧰 Utility',
 	giveaway: '🎉 Giveaways',
-	media: '📥 Descargas',
-	moderation: '🛡️ Moderación',
-	music: '🎵 Música',
-	utility: '🧰 Utilidad',
+	media: '📥 Downloads',
+	music: '🎵 Music',
 };
 
 module.exports = {
 	name: 'help',
-	aliases: ['ayuda', 'commands', 'comandos'],
-	description: 'Lista de comandos o ayuda de uno',
-	usage: '[comando]',
-	options: [{ name: 'comando', type: 'string', description: 'Nombre del comando' }],
+	aliases: ['commands', 'h'],
+	description: 'List all commands or get help for one',
+	usage: '[command]',
+	options: [{ name: 'command', type: 'string', description: 'Command name' }],
 	async run(ctx) {
 		const p = ctx.prefix;
-		const name = ctx.get('comando')?.toLowerCase();
+		const name = ctx.get('command')?.toLowerCase();
 		if (name) {
 			const c = ctx.client.commands.get(name) ?? ctx.client.commands.get(ctx.client.aliases.get(name));
-			if (!c) return ctx.reply(fail('Ese comando no existe.'));
+			if (!c) return ctx.reply(fail('That command doesn\'t exist.'));
 			const e = embed()
 				.setTitle(`${p} ${c.name}`)
 				.setDescription(c.description)
-				.addFields({ name: 'Uso', value: `\`${p} ${c.name} ${c.usage ?? ''}\`\n\`/${c.name}\`` });
-			if (c.aliases?.length) e.addFields({ name: 'Alias', value: c.aliases.map(a => `\`${a}\``).join(', ') });
-			if (c.perms?.length) e.addFields({ name: 'Permiso', value: c.perms.join(', ') });
-			if (c.extra) e.addFields({ name: 'Más', value: c.extra });
+				.addFields({ name: 'Usage', value: `\`${p} ${c.name} ${c.usage ?? ''}\`${c.slash === false ? '\n(prefix only)' : `\n\`/${c.name}\``}` });
+			if (c.aliases?.length) e.addFields({ name: 'Aliases', value: c.aliases.map(a => `\`${a}\``).join(', ') });
+			if (c.perms?.length) e.addFields({ name: 'Permission', value: c.perms.join(', ') });
+			if (c.extra) e.addFields({ name: 'More', value: c.extra });
 			return ctx.reply({ embeds: [e] });
 		}
 
 		const e = embed()
 			.setAuthor({ iconURL: LOGO, name: 'Stux Bot' })
-			.setDescription(`Prefijo: **${p}** (ej. \`${p} ban @usuario\`) o usa **/**.\nMás info de un comando: \`${p} help <comando>\``);
+			.setDescription(`Prefix: **${p}** (e.g. \`${p} ban @user\`) or use **/**.\nHelp for one command: \`${p} help <command>\``);
 		const byCat = {};
 		for (const c of ctx.client.commands.values()) (byCat[c.category] ??= []).push(`\`${c.name}\``);
 		for (const [cat, title] of Object.entries(CATEGORY_NAMES)) {

@@ -37,17 +37,17 @@ async function check(message, config) {
 
 	const text = message.content ?? '';
 
-	if (am.antiInvite && INVITE_RE.test(text)) return punish(message, 'no se permiten invitaciones de Discord.');
-	if (am.antiLink && LINK_RE.test(text)) return punish(message, 'no se permiten links aquí.');
+	if (am.antiInvite && INVITE_RE.test(text)) return punish(message, 'Discord invites are not allowed.');
+	if (am.antiLink && LINK_RE.test(text)) return punish(message, 'links are not allowed here.');
 
 	if (am.badWords?.length) {
 		const lower = text.toLowerCase();
-		if (am.badWords.some(w => w && lower.includes(w.toLowerCase()))) return punish(message, 'esa palabra no está permitida.');
+		if (am.badWords.some(w => w && lower.includes(w.toLowerCase()))) return punish(message, 'that word is not allowed.');
 	}
 
 	if (am.antiMention) {
 		const count = message.mentions.users.size + message.mentions.roles.size;
-		if (count >= (am.maxMentions || 5)) return punish(message, 'demasiadas menciones.', 5 * 60e3);
+		if (count >= (am.maxMentions || 5)) return punish(message, 'too many mentions.', 5 * 60e3);
 	}
 
 	if (am.antiSpam) {
@@ -59,7 +59,7 @@ async function check(message, config) {
 		recent.set(key, list);
 		if (list.length >= 6) {
 			recent.delete(key);
-			return punish(message, 'no hagas spam. Timeout de 5 minutos.', 5 * 60e3);
+			return punish(message, 'stop spamming. 5 minute timeout.', 5 * 60e3);
 		}
 	}
 

@@ -5,25 +5,25 @@ const { ok, fail, parseDuration, formatDuration } = require('../../lib/util');
 module.exports = {
 	name: 'timeout',
 	aliases: ['mute'],
-	description: 'Silencia a un miembro por un tiempo (ej. 10m, 1h, 1d)',
-	usage: '@usuario <tiempo> [razón]',
+	description: 'Timeout a member for a while (e.g. 10m, 1h, 1d)',
+	usage: '@user <duration> [reason]',
 	perms: ['ModerateMembers'],
 	options: [
-		{ name: 'usuario', type: 'member', required: true, description: 'Miembro' },
-		{ name: 'tiempo', type: 'duration', required: true, description: 'Duración: 10m, 1h, 1d (máx 28d)' },
-		{ name: 'razon', type: 'string', rest: true, description: 'Razón' },
+		{ name: 'user', type: 'member', required: true, description: 'Member' },
+		{ name: 'duration', type: 'duration', required: true, description: 'Duration: 10m, 1h, 1d (max 28d)' },
+		{ name: 'reason', type: 'string', rest: true, description: 'Reason' },
 	],
 	async run(ctx) {
-		const member = ctx.get('usuario');
-		const ms = parseDuration(ctx.get('tiempo'));
-		const reason = ctx.get('razon') || 'Sin razón';
-		if (!ms || ms > 28 * 864e5) return ctx.reply(fail('Tiempo inválido. Usa algo como 10m, 2h o 1d (máximo 28d).'));
-		const err = canAct(ctx, member, 'silenciar');
+		const member = ctx.get('user');
+		const ms = parseDuration(ctx.get('duration'));
+		const reason = ctx.get('reason') || 'No reason';
+		if (!ms || ms > 28 * 864e5) return ctx.reply(fail('Invalid duration. Use something like 10m, 2h or 1d (max 28d).'));
+		const err = canAct(ctx, member, 'timeout');
 		if (err) return ctx.reply(fail(err));
-		if (!member.moderatable) return ctx.reply(fail('No puedo silenciar a esa persona.'));
+		if (!member.moderatable) return ctx.reply(fail('I can\'t timeout that member.'));
 		await member.timeout(ms, `${ctx.user.tag}: ${reason}`);
-		await notify(member.user, ctx.guild, `timeout de ${formatDuration(ms)}`, reason);
+		await notify(member.user, ctx.guild, `timeout of ${formatDuration(ms)}`, reason);
 		modLog(ctx.guild, { action: 'Timeout', extra: formatDuration(ms), moderator: ctx.user, reason, target: member.user });
-		return ctx.reply(ok(`**${member.user.tag}** silenciado por **${formatDuration(ms)}**.`));
+		return ctx.reply(ok(`**${member.user.tag}** timed out for **${formatDuration(ms)}**.`));
 	},
 };

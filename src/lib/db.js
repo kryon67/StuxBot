@@ -22,14 +22,14 @@ const DEFAULT_CONFIG = {
 		channel: null,
 		color: '#F47FFF',
 		enabled: false,
-		message: '{user} acaba de boostear **{server}**! 💜',
-		title: '¡Nuevo boost!',
-		description: 'Gracias por apoyar a **{server}**. Ahora tenemos **{boosts}** boosts.',
+		message: '{user} just boosted **{server}**! 💜',
+		title: 'New boost!',
+		description: 'Thank you for supporting **{server}**! We now have **{boosts}** boosts.',
 	},
 	leave: {
 		channel: null,
 		enabled: false,
-		message: '**{username}** salió del servidor. Ahora somos **{count}**.',
+		message: '**{username}** left the server. We are now **{count}** members.',
 	},
 	logs: { channel: null },
 	prefix: 'st',
@@ -75,6 +75,7 @@ async function init() {
 			ended BOOLEAN NOT NULL DEFAULT false,
 			winner_ids JSONB NOT NULL DEFAULT '[]'::jsonb
 		);
+		ALTER TABLE giveaways ADD COLUMN IF NOT EXISTS image TEXT;
 	`);
 }
 

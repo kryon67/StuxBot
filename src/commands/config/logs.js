@@ -3,13 +3,13 @@ const { ok } = require('../../lib/util');
 
 module.exports = {
 	name: 'logs',
-	description: 'Canal donde se registran bans, kicks, mensajes borrados, etc. (vacío = apagar)',
-	usage: '[#canal]',
+	description: 'Channel for logs: bans, kicks, deleted and edited messages (empty = off)',
+	usage: '[#channel]',
 	perms: ['ManageGuild'],
-	options: [{ name: 'canal', type: 'channel', description: 'Canal de logs' }],
+	options: [{ name: 'channel', type: 'channel', description: 'Log channel' }],
 	async run(ctx) {
-		const channel = ctx.get('canal');
+		const channel = ctx.get('channel');
 		await db.updateConfig(ctx.guild.id, { logs: { channel: channel?.id ?? null } });
-		return ctx.reply(ok(channel ? `Los logs se mandarán a ${channel}.` : 'Logs desactivados.'));
+		return ctx.reply(ok(channel ? `Logs will be sent to ${channel}.` : 'Logs disabled.'));
 	},
 };

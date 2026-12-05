@@ -3,6 +3,7 @@ const { ApplicationCommandOptionType: T, ChannelType } = require('discord.js');
 const { parseDuration } = require('./util');
 
 const SLASH_TYPES = {
+	attachment: T.Attachment,
 	boolean: T.Boolean,
 	channel: T.Channel,
 	duration: T.String,
@@ -47,7 +48,13 @@ async function parsePrefixArgs(message, options = [], raw) {
 	};
 	const peek = () => rest.match(/^(\S+)/)?.[1] ?? null;
 
+	// Attachments come from the message, not the text
 	for (const o of options) {
+		if (o.type === 'attachment' && message.attachments.size) values.set(o.name, message.attachments.first());
+	}
+
+	for (const o of options) {
+		if (o.type === 'attachment') continue;
 		if (!rest) break;
 		if (o.rest) {
 			values.set(o.name, rest);
@@ -91,7 +98,7 @@ async function parsePrefixArgs(message, options = [], raw) {
 			}
 			case 'boolean': {
 				const t = token.toLowerCase();
-				if (['on', 'si', 'sí', 'yes', 'true', '1'].includes(t)) value = true;
+				if (['on', 'yes', 'true', '1'].includes(t)) value = true;
 				else if (['off', 'no', 'false', '0'].includes(t)) value = false;
 				break;
 			}
@@ -143,6 +150,7 @@ class Context {
 				case 'integer': return o.getInteger(name);
 				case 'number': return o.getNumber(name);
 				case 'boolean': return o.getBoolean(name);
+				case 'attachment': return o.getAttachment(name);
 				default: return o.getString(name);
 			}
 		}

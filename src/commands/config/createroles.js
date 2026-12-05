@@ -12,7 +12,7 @@ const PRESETS = [
 	{ color: '#5865F2', hoist: false, keys: ['bot', 'bots'], perms: [], rank: 30 },
 	{ color: '#B9BBBE', hoist: false, keys: ['miembro', 'miembros', 'member', 'members', 'usuario', 'verificado', 'verified'], perms: [], rank: 10 },
 ];
-const DEFAULT_SET = ['Owner', 'Admin', 'Developer', 'Moderador', 'Staff', 'VIP', 'Miembro'];
+const DEFAULT_SET = ['Owner', 'Admin', 'Developer', 'Moderator', 'Staff', 'VIP', 'Member'];
 
 function presetFor(name) {
 	const n = name.toLowerCase();
@@ -21,19 +21,19 @@ function presetFor(name) {
 
 module.exports = {
 	name: 'createroles',
-	aliases: ['roles', 'crearroles'],
-	description: 'Crea roles con permisos y colores y los ordena (ej. Miembro Developers Admin)',
-	usage: '[Nombre1 Nombre2 ...]  (vacío = Owner Admin Developer Moderador Staff VIP Miembro)',
+	aliases: ['roles'],
+	description: 'Create roles with permissions and colors, sorted by power (e.g. Member Developers Admin)',
+	usage: '[Name1 Name2 ...]  (empty = Owner Admin Developer Moderator Staff VIP Member)',
 	perms: ['Administrator'],
-	extra: 'Detecta: owner, admin, developer, moderador, staff, vip/booster, bots, miembro. Usa comillas para nombres con espacio: "Head Admin"',
-	options: [{ name: 'roles', type: 'string', rest: true, description: 'Nombres separados por espacio, ej. Miembro Developers Admin' }],
+	extra: 'Detects: owner, admin, developer, moderator, staff, vip/booster, bots, member. Use quotes for names with spaces: "Head Admin"',
+	options: [{ name: 'roles', type: 'string', rest: true, description: 'Names separated by spaces, e.g. Member Developers Admin' }],
 	async run(ctx) {
 		const raw = ctx.get('roles');
 		// Allow "quoted names" with spaces
 		const names = raw
 			? [...raw.matchAll(/"([^"]+)"|(\S+)/g)].map(m => (m[1] ?? m[2]).trim()).filter(Boolean)
 			: DEFAULT_SET;
-		if (names.length > 20) return ctx.reply(fail('Máximo 20 roles a la vez.'));
+		if (names.length > 20) return ctx.reply(fail('Max 20 roles at once.'));
 
 		await ctx.defer();
 		const me = ctx.guild.members.me;
@@ -57,7 +57,7 @@ module.exports = {
 				mentionable: false,
 				name: p.name,
 				permissions: perms,
-				reason: `createroles por ${ctx.user.tag}`,
+				reason: `createroles by ${ctx.user.tag}`,
 			});
 			created.push({ rank: p.rank, role });
 		}
@@ -70,10 +70,10 @@ module.exports = {
 			await ctx.guild.roles.setPositions(positions).catch(err => console.error('[createroles] order', err.message));
 		}
 
-		const e = embed(COLORS.success).setTitle('Roles listos');
-		if (created.length) e.addFields({ name: `Creados (${created.length})`, value: created.map(c => `${c.role}`).join('\n') });
-		if (skipped.length) e.addFields({ name: 'Ya existían', value: skipped.map(r => `${r}`).join('\n') });
-		e.setDescription('Ordenados de más poder a menos. Los permisos de Administrador solo se ponen si yo los tengo.');
+		const e = embed(COLORS.success).setTitle('Roles ready');
+		if (created.length) e.addFields({ name: `Created (${created.length})`, value: created.map(c => `${c.role}`).join('\n') });
+		if (skipped.length) e.addFields({ name: 'Already existed', value: skipped.map(r => `${r}`).join('\n') });
+		e.setDescription('Sorted from most to least power. I can only give permissions I have myself.');
 		return ctx.reply({ embeds: [e] });
 	},
 };

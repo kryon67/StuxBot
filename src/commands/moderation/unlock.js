@@ -2,13 +2,13 @@ const { ok } = require('../../lib/util');
 
 module.exports = {
 	name: 'unlock',
-	description: 'Desbloquea el canal',
-	usage: '[#canal]',
+	description: 'Unlock the channel',
+	usage: '[#channel]',
 	perms: ['ManageChannels'],
-	options: [{ name: 'canal', type: 'channel', description: 'Canal (por defecto este)' }],
+	options: [{ name: 'channel', type: 'channel', description: 'Channel (default: this one)' }],
 	async run(ctx) {
-		const channel = ctx.get('canal') || ctx.channel;
-		await channel.permissionOverwrites.edit(ctx.guild.roles.everyone, { SendMessages: null }, { reason: `Unlock por ${ctx.user.tag}` });
-		return ctx.reply(ok(`🔓 ${channel} desbloqueado.`));
+		const channel = ctx.get('channel') || ctx.channel;
+		await channel.permissionOverwrites.edit(ctx.guild.roles.everyone, { SendMessages: null }, { reason: `Unlock by ${ctx.user.tag}` });
+		return ctx.reply(ok(`🔓 ${channel} unlocked.`));
 	},
 };

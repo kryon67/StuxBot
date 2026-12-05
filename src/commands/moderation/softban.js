@@ -4,23 +4,23 @@ const { ok, fail } = require('../../lib/util');
 
 module.exports = {
 	name: 'softban',
-	description: 'Banea y desbanea para borrar los mensajes del último día',
-	usage: '@usuario [razón]',
+	description: 'Ban and unban to delete the member\'s messages from the last day',
+	usage: '@user [reason]',
 	perms: ['BanMembers'],
 	options: [
-		{ name: 'usuario', type: 'member', required: true, description: 'Miembro' },
-		{ name: 'razon', type: 'string', rest: true, description: 'Razón' },
+		{ name: 'user', type: 'member', required: true, description: 'Member' },
+		{ name: 'reason', type: 'string', rest: true, description: 'Reason' },
 	],
 	async run(ctx) {
-		const member = ctx.get('usuario');
-		const reason = ctx.get('razon') || 'Sin razón';
-		const err = canAct(ctx, member, 'softbanear');
+		const member = ctx.get('user');
+		const reason = ctx.get('reason') || 'No reason';
+		const err = canAct(ctx, member, 'softban');
 		if (err) return ctx.reply(fail(err));
-		if (!member.bannable) return ctx.reply(fail('No puedo banear a esa persona (mi rol está más abajo).'));
-		await notify(member.user, ctx.guild, 'softban (kick + borrado de mensajes)', reason);
-		await ctx.guild.members.ban(member.id, { deleteMessageSeconds: 86400, reason: `Softban por ${ctx.user.tag}: ${reason}` });
+		if (!member.bannable) return ctx.reply(fail('I can\'t ban that member (my role is lower).'));
+		await notify(member.user, ctx.guild, 'softban (kick + message wipe)', reason);
+		await ctx.guild.members.ban(member.id, { deleteMessageSeconds: 86400, reason: `Softban by ${ctx.user.tag}: ${reason}` });
 		await ctx.guild.members.unban(member.id, 'Softban');
 		modLog(ctx.guild, { action: 'Softban', moderator: ctx.user, reason, target: member.user });
-		return ctx.reply(ok(`**${member.user.tag}** recibió softban (sus mensajes del último día fueron borrados).`));
+		return ctx.reply(ok(`**${member.user.tag}** was softbanned (messages from the last day deleted).`));
 	},
 };

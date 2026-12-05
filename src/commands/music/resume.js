@@ -4,12 +4,12 @@ const { ok, fail } = require('../../lib/util');
 module.exports = {
 	name: 'resume',
 	aliases: ['unpause'],
-	description: 'Sigue con la música',
+	description: 'Resume the music',
 	options: [],
 	async run(ctx) {
 		const q = music.queues.get(ctx.guild.id);
-		if (!q?.current) return ctx.reply(fail('No hay nada sonando.'));
+		if (!q?.current) return ctx.reply(fail('Nothing is playing.'));
 		q.player.unpause();
-		return ctx.reply(ok('▶️ Reanudado.'));
+		return ctx.reply(ok('▶️ Resumed.'));
 	},
 };
