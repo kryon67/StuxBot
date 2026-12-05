@@ -1,0 +1,180 @@
+// One context for both prefix ("st ban @user") and slash ("/ban user") commands
+const { ApplicationCommandOptionType: T, ChannelType } = require('discord.js');
+const { parseDuration } = require('./util');
+
+const SLASH_TYPES = {
+	boolean: T.Boolean,
+	channel: T.Channel,
+	duration: T.String,
+	integer: T.Integer,
+	member: T.User,
+	number: T.Number,
+	role: T.Role,
+	string: T.String,
+	user: T.User,
+};
+
+// Turn our option list into Discord's slash option format
+function toSlashOptions(options = []) {
+	// Discord wants required options first
+	const sorted = [...options].sort((a, b) => Number(!!b.required) - Number(!!a.required));
+	return sorted.map(o => {
+		const out = {
+			description: (o.description || o.name).slice(0, 100),
+			name: o.name,
+			required: !!o.required,
+			type: SLASH_TYPES[o.type] ?? T.String,
+		};
+		if (o.choices) out.choices = o.choices.map(c => (typeof c === 'string' ? { name: c, value: c } : c));
+		if (o.type === 'channel') out.channel_types = o.channelTypes ?? [ChannelType.GuildText, ChannelType.GuildAnnouncement];
+		if (o.min !== undefined) out.min_value = o.min;
+		if (o.max !== undefined) out.max_value = o.max;
+		return out;
+	});
+}
+
+const idFrom = (token, re) => token?.match(re)?.[1] ?? (/^\d{17,20}$/.test(token ?? '') ? token : null);
+
+// Parse prefix arguments in the order the command declares its options
+async function parsePrefixArgs(message, options = [], raw) {
+	const values = new Map();
+	let rest = raw.trim();
+	const take = () => {
+		const m = rest.match(/^(\S+)\s*/);
+		if (!m) return null;
+		rest = rest.slice(m[0].length);
+		return m[1];
+	};
+	const peek = () => rest.match(/^(\S+)/)?.[1] ?? null;
+
+	for (const o of options) {
+		if (!rest) break;
+		if (o.rest) {
+			values.set(o.name, rest);
+			rest = '';
+			break;
+		}
+		const token = peek();
+		let value = null;
+		switch (o.type) {
+			case 'user':
+			case 'member': {
+				const id = idFrom(token, /^<@!?(\d+)>$/);
+				if (id) {
+					if (o.type === 'member') value = await message.guild.members.fetch(id).catch(() => null);
+					else value = await message.client.users.fetch(id).catch(() => null);
+				}
+				break;
+			}
+			case 'role': {
+				const id = idFrom(token, /^<@&(\d+)>$/);
+				value = id
+					? message.guild.roles.cache.get(id)
+					: message.guild.roles.cache.find(r => r.name.toLowerCase() === token.toLowerCase());
+				break;
+			}
+			case 'channel': {
+				const id = idFrom(token, /^<#(\d+)>$/);
+				if (id) value = message.guild.channels.cache.get(id) ?? null;
+				break;
+			}
+			case 'integer':
+			case 'number': {
+				const n = o.type === 'integer' ? parseInt(token, 10) : parseFloat(token);
+				if (!Number.isNaN(n) && /^-?\d+(\.\d+)?$/.test(token)) value = n;
+				break;
+			}
+			case 'duration': {
+				const ms = parseDuration(token);
+				if (ms) value = token;
+				break;
+			}
+			case 'boolean': {
+				const t = token.toLowerCase();
+				if (['on', 'si', 'sí', 'yes', 'true', '1'].includes(t)) value = true;
+				else if (['off', 'no', 'false', '0'].includes(t)) value = false;
+				break;
+			}
+			default: {
+				if (o.choices) {
+					const list = o.choices.map(c => (typeof c === 'string' ? c : c.value));
+					const hit = list.find(c => c.toLowerCase() === token.toLowerCase());
+					if (hit) value = hit;
+				} else {
+					value = token;
+				}
+			}
+		}
+		if (value !== null && value !== undefined) {
+			take();
+			values.set(o.name, value);
+		}
+	}
+	return values;
+}
+
+class Context {
+	constructor({ client, interaction, message, values, prefix, command }) {
+		this.client = client;
+		this.interaction = interaction ?? null;
+		this.message = message ?? null;
+		this.isSlash = !!interaction;
+		this.values = values ?? new Map();
+		this.prefix = prefix;
+		this.command = command;
+		const src = interaction ?? message;
+		this.guild = src.guild;
+		this.channel = src.channel;
+		this.member = src.member;
+		this.user = interaction ? interaction.user : message.author;
+		this._replied = null;
+	}
+
+	get(name) {
+		if (this.isSlash) {
+			const opt = this.command.options?.find(o => o.name === name);
+			if (!opt) return null;
+			const o = this.interaction.options;
+			switch (opt.type) {
+				case 'user': return o.getUser(name);
+				case 'member': return o.getMember(name);
+				case 'role': return o.getRole(name);
+				case 'channel': return o.getChannel(name);
+				case 'integer': return o.getInteger(name);
+				case 'number': return o.getNumber(name);
+				case 'boolean': return o.getBoolean(name);
+				default: return o.getString(name);
+			}
+		}
+		return this.values.get(name) ?? null;
+	}
+
+	async defer(ephemeral = false) {
+		if (this.isSlash && !this.interaction.deferred && !this.interaction.replied) {
+			await this.interaction.deferReply({ flags: ephemeral ? 64 : undefined });
+		} else if (!this.isSlash) {
+			await this.channel.sendTyping().catch(() => {});
+		}
+	}
+
+	// Reply to the user; edits the "thinking" message for deferred slash commands
+	async reply(payload, { ephemeral = false } = {}) {
+		if (typeof payload === 'string') payload = { content: payload };
+		payload = { allowedMentions: { parse: [], repliedUser: false }, ...payload };
+		if (this.isSlash) {
+			const i = this.interaction;
+			if (i.deferred && !i.replied) return i.editReply(payload);
+			if (i.replied) return i.followUp({ ...payload, flags: ephemeral ? 64 : undefined });
+			return i.reply({ ...payload, flags: ephemeral ? 64 : undefined, withResponse: false });
+		}
+		if (this._replied) return this._replied.edit(payload).catch(() => this.channel.send(payload));
+		this._replied = await this.message.reply(payload).catch(() => this.channel.send(payload));
+		return this._replied;
+	}
+}
+
+module.exports = {
+	Context,
+	parsePrefixArgs,
+	toSlashOptions,
+};
