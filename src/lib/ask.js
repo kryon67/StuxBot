@@ -107,13 +107,34 @@ const TOOLS = {
 		return { source: 'Google News', text: `Noticias recientes sobre "${arg}":\n${items.join('\n')}` };
 	},
 
-	// Encyclopedia facts
-	async wiki(arg) {
-		const s = await getJson(`https://es.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=1&srsearch=${encodeURIComponent(arg)}`);
+	// Encyclopedia facts (Spanish or English Wikipedia, following the question)
+	async wiki(arg, lang = 'es') {
+		const host = `https://${lang}.wikipedia.org`;
+		const s = await getJson(`${host}/w/api.php?action=query&list=search&format=json&srlimit=1&srsearch=${encodeURIComponent(arg)}`);
 		const title = s.query?.search?.[0]?.title;
 		if (!title) throw new Error('nothing on Wikipedia');
-		const sum = await getJson(`https://es.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+		const sum = await getJson(`${host}/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
 		return { source: 'Wikipedia', text: `${sum.title}: ${(sum.extract || '').slice(0, 900)}` };
+	},
+
+	// General web search (DuckDuckGo results), falls back to Wikipedia
+	async web(arg, lang = 'es') {
+		try {
+			const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(arg)}&kl=${lang === 'es' ? 'mx-es' : 'us-en'}`, {
+				headers: { ...UA, 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' },
+				signal: AbortSignal.timeout(8000),
+			});
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			const html = await res.text();
+			const clean = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim();
+			const titles = [...html.matchAll(/class="result__a"[^>]*>([\s\S]*?)<\/a>/g)].map(m => clean(m[1]));
+			const snippets = [...html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g)].map(m => clean(m[1]));
+			const rows = snippets.slice(0, 6).map((sn, i) => `- ${titles[i] ?? ''}: ${sn}`);
+			if (!rows.length) throw new Error('no results');
+			return { source: 'Web', text: `Resultados de búsqueda para "${arg}":\n${rows.join('\n')}` };
+		} catch (err) {
+			return TOOLS.wiki(arg, lang).catch(() => { throw err; });
+		}
 	},
 };
 
@@ -128,9 +149,20 @@ function getHistory(key) {
 	if (!h || Date.now() - h.at > HISTORY_MS) return [];
 	return h.turns;
 }
-function pushHistory(key, q, a) {
-	const turns = [...getHistory(key), { a: a.slice(0, 600), q }].slice(-3);
+function pushHistory(key, q, a, lang) {
+	const turns = [...getHistory(key), { a: a.slice(0, 600), lang, q }].slice(-3);
 	history.set(key, { at: Date.now(), turns });
+}
+
+// Spanish or English, from the words of the question (the command word is already removed)
+const ES = /\b(que|qué|como|cómo|cuanto|cuánto|cuantos|cuántos|cuantas|cuántas|cual|cuál|por|para|porque|donde|dónde|cuando|cuándo|quien|quién|el|la|los|las|es|está|esta|son|tiene|tienen|de|del|en|un|una|y|hora|año|hoy|bajó|subió|dime|sabes|hay|precio|clima)\b/gi;
+const EN = /\b(what|how|why|when|where|who|which|is|are|was|does|do|did|the|a|an|of|in|many|much|time|year|today|price|weather|tell|me|you|can|there|it|has|have)\b/gi;
+function detectLang(text, fallback = 'es') {
+	if (/[ñ¿¡áéíóú]/i.test(text)) return 'es';
+	const es = (text.match(ES) || []).length;
+	const en = (text.match(EN) || []).length;
+	if (es === en) return fallback;
+	return es > en ? 'es' : 'en';
 }
 
 const PLANNER = `You choose which live data tools are needed to answer a Discord user's question.
@@ -140,9 +172,11 @@ Tools (arg is a short search string):
 - crypto: crypto price and % changes. arg = symbol or name ("ltc", "bitcoin")
 - fx: currency exchange rate. arg = "FROM TO" ISO codes ("USD MXN")
 - news: latest news headlines. arg = search terms (use for recent events, "why did X go up/down", current affairs)
-- wiki: encyclopedia facts. arg = topic (only if you are not sure of the fact)
+- wiki: encyclopedia article summary. arg = topic
+- web: search the internet for anything else (facts, numbers, people, games, products, how-to, recent things). arg = search query
+Research instead of guessing: for any factual question (numbers, dates, names, "how many", "who is") use web or wiki to check it.
 Use the conversation so far to resolve follow-ups (e.g. "why did it drop?" after a crypto question means news about that coin).
-For "why did a price move" use both the price tool and news. Use at most 3 tools. Use none for general knowledge, math, jokes or chat.
+For "why did a price move" use both the price tool and news. Use at most 3 tools. Use none only for math, jokes, opinions, writing tasks or casual chat.
 Reply with ONLY JSON like {"tools":[{"name":"crypto","arg":"ltc"}]} or {"tools":[]}.`;
 
 function parsePlan(text) {
@@ -158,6 +192,7 @@ function parsePlan(text) {
 
 async function ask(question, key) {
 	const past = getHistory(key);
+	const lang = detectLang(question, past.at(-1)?.lang ?? 'es');
 	const convo = past.flatMap(t => [{ content: t.q, role: 'user' }, { content: t.a, role: 'assistant' }]);
 
 	// 1) plan
@@ -171,7 +206,7 @@ async function ask(question, key) {
 	// 2) run the tools
 	const results = await Promise.all(plan.map(async t => {
 		try {
-			return await TOOLS[t.name](String(t.arg).slice(0, 80));
+			return await TOOLS[t.name](String(t.arg).slice(0, 80), lang);
 		} catch (err) {
 			return { source: null, text: `${t.name}("${t.arg}") failed: ${err.message}` };
 		}
@@ -181,21 +216,21 @@ async function ask(question, key) {
 	// 3) answer
 	const now = new Date().toISOString();
 	const system = `You are Stux, a helpful assistant in a Discord server. Current UTC time: ${now}.
-Answer in the same language the user writes in (usually Spanish). Be direct and short: 1-4 sentences or a few bullets, under 120 words. Use Discord markdown (bold for key numbers).
+IMPORTANT: reply ONLY in ${lang === 'es' ? 'Spanish (español), even if the data below is in English' : 'English, even if the data below is in Spanish'}. Be direct and short: 1-4 sentences or a few bullets, under 120 words. Use Discord markdown (bold for key numbers).
 ${results.length ? `Live data fetched just now (trust it over your own memory, never invent other numbers):\n${results.map(r => r.text).join('\n\n')}` : 'No live data was fetched; answer from general knowledge. If the question needs live data you do not have (prices, today\'s news), say you could not check it.'}
 For "why did a price go up/down": give the actual % change, then the likely reasons from the headlines (say they are likely reasons, not certain). If there are no relevant headlines, mention the usual causes (overall crypto market, Bitcoin moves) without inventing specific events.`;
 	const answer = (await chat([{ content: system, role: 'system' }, ...convo, { content: question, role: 'user' }], 450)).trim();
-	pushHistory(key, question, answer);
+	pushHistory(key, question, answer, lang);
 	return { answer, sources };
 }
 
-module.exports = { ask, hasAI: () => !!process.env.CF_API_TOKEN };
+module.exports = { detectLang, ask, hasAI: () => !!process.env.CF_API_TOKEN };
 
 // Startup check: log which live data sources are reachable from the server (no AI cost)
 if (process.env.CF_API_TOKEN) {
 	setTimeout(async () => {
-		const checks = [['time', 'Tijuana'], ['crypto', 'ltc'], ['fx', 'USD MXN'], ['news', 'litecoin'], ['weather', 'Tijuana'], ['wiki', 'Cristóbal Colón']];
-		const out = await Promise.all(checks.map(([n, a]) => TOOLS[n](a).then(() => `${n} ok`, err => `${n} FAILED (${err.message})`)));
+		const checks = [['time', 'Tijuana'], ['crypto', 'ltc'], ['fx', 'USD MXN'], ['news', 'litecoin'], ['weather', 'Tijuana'], ['wiki', 'Cristóbal Colón'], ['web', 'cuantos huesos tiene un perro']];
+		const out = await Promise.all(checks.map(([n, a]) => TOOLS[n](a).then(r => `${n} ok (${r.source})`, err => `${n} FAILED (${err.message})`)));
 		console.log(`[ask] live data: ${out.join(', ')}`);
 	}, 5000);
 }
