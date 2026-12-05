@@ -117,6 +117,52 @@ const TOOLS = {
 		return { source: 'Wikipedia', text: `${sum.title}: ${(sum.extract || '').slice(0, 900)}` };
 	},
 
+	// Roblox game: live players, visits, last update, description
+	async roblox(arg) {
+		const q = encodeURIComponent(arg);
+		const search = await getJson(`https://apis.roblox.com/search-api/omni-search?searchQuery=${q}&sessionId=stux${Date.now()}&pageType=all`);
+		const games = (search.searchResults ?? [])
+			.filter(g => /game/i.test(g.contentGroupType ?? ''))
+			.flatMap(g => g.contents ?? [])
+			.filter(c => c.universeId)
+			.slice(0, 3);
+		if (!games.length) throw new Error(`no Roblox game "${arg}"`);
+		const info = await getJson(`https://games.roblox.com/v1/games?universeIds=${games.map(g => g.universeId).join(',')}`);
+		const rows = (info.data ?? []).map(g =>
+			`${g.name} (by ${g.creator?.name ?? '?'}): ${g.playing?.toLocaleString('en-US')} playing now, ${g.visits?.toLocaleString('en-US')} visits, ${g.favoritedCount?.toLocaleString('en-US')} favorites, max ${g.maxPlayers} per server, genre ${g.genre}, created ${g.created?.slice(0, 10)}, last updated ${g.updated?.slice(0, 10)}, link https://www.roblox.com/games/${g.rootPlaceId}\nDescription: ${(g.description || '').replace(/\s+/g, ' ').slice(0, 500)}`);
+		return { source: 'Roblox', text: rows.join('\n\n') };
+	},
+
+	// Game wiki on Fandom (items, fruits, bosses, codes, mechanics). arg = "game | topic"
+	async gamewiki(arg) {
+		const [game, topicRaw] = arg.split('|').map(x => x.trim());
+		const topic = topicRaw || game;
+		const base = game.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+		const subs = [...new Set([base.replace(/\s+/g, ''), base.replace(/\s+/g, '-'), base.split(/\s+/)[0]])].filter(Boolean);
+		for (const sub of subs) {
+			const host = `https://${sub}.fandom.com`;
+			try {
+				const s = await getJson(`${host}/api.php?action=query&list=search&format=json&srlimit=1&srsearch=${encodeURIComponent(topic)}`);
+				const title = s.query?.search?.[0]?.title;
+				if (!title) continue;
+				const page = await getJson(`${host}/api.php?action=parse&format=json&prop=text&redirects=1&page=${encodeURIComponent(title)}`);
+				const html = page.parse?.text?.['*'] ?? '';
+				const text = html
+					.replace(/<(script|style|table|aside|figure)[\s\S]*?<\/\1>/gi, ' ')
+					.replace(/<[^>]+>/g, ' ')
+					.replace(/&#\d+;|&[a-z]+;/g, ' ')
+					.replace(/\[edit[^\]]*\]/gi, '')
+					.replace(/\s+/g, ' ')
+					.trim();
+				if (text.length < 40) continue;
+				return { source: `${sub}.fandom.com`, text: `${title} (${host}/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}): ${text.slice(0, 1800)}` };
+			} catch {
+				// try the next guess
+			}
+		}
+		throw new Error(`no Fandom wiki found for "${game}"`);
+	},
+
 	// General web search (DuckDuckGo results), falls back to Wikipedia
 	async web(arg, lang = 'es') {
 		try {
@@ -173,10 +219,13 @@ Tools (arg is a short search string):
 - fx: currency exchange rate. arg = "FROM TO" ISO codes ("USD MXN")
 - news: latest news headlines. arg = search terms (use for recent events, "why did X go up/down", current affairs)
 - wiki: encyclopedia article summary. arg = topic
+- roblox: a Roblox game's live stats (players now, visits, last update, description). arg = game name ("Blox Fruits")
+- gamewiki: the game's Fandom wiki for items, fruits, weapons, bosses, codes, mechanics, characters. arg = "game | topic" ("Blox Fruits | Dragon fruit")
 - web: search the internet for anything else (facts, numbers, people, games, products, how-to, recent things). arg = search query
 Research instead of guessing: for any factual question (numbers, dates, names, "how many", "who is") use web or wiki to check it.
 Use the conversation so far to resolve follow-ups (e.g. "why did it drop?" after a crypto question means news about that coin).
-For "why did a price move" use both the price tool and news. Use at most 3 tools. Use none only for math, jokes, opinions, writing tasks or casual chat.
+For "why did a price move" use both the price tool and news.
+For video games (Roblox or any other): roblox for live stats, gamewiki for in-game things, news for updates/novedades. Use at most 3 tools. Use none only for math, jokes, opinions, writing tasks or casual chat.
 Reply with ONLY JSON like {"tools":[{"name":"crypto","arg":"ltc"}]} or {"tools":[]}.`;
 
 function parsePlan(text) {
@@ -229,7 +278,7 @@ module.exports = { detectLang, ask, hasAI: () => !!process.env.CF_API_TOKEN };
 // Startup check: log which live data sources are reachable from the server (no AI cost)
 if (process.env.CF_API_TOKEN) {
 	setTimeout(async () => {
-		const checks = [['time', 'Tijuana'], ['crypto', 'ltc'], ['fx', 'USD MXN'], ['news', 'litecoin'], ['weather', 'Tijuana'], ['wiki', 'Cristóbal Colón'], ['web', 'cuantos huesos tiene un perro']];
+		const checks = [['time', 'Tijuana'], ['crypto', 'ltc'], ['fx', 'USD MXN'], ['news', 'litecoin'], ['weather', 'Tijuana'], ['wiki', 'Cristóbal Colón'], ['web', 'cuantos huesos tiene un perro'], ['roblox', 'Blox Fruits'], ['gamewiki', 'Blox Fruits | Dragon']];
 		const out = await Promise.all(checks.map(([n, a]) => TOOLS[n](a).then(r => `${n} ok (${r.source})`, err => `${n} FAILED (${err.message})`)));
 		console.log(`[ask] live data: ${out.join(', ')}`);
 	}, 5000);

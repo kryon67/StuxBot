@@ -109,6 +109,7 @@ client.on('messageCreate', async message => {
 			rawArgs = ' ' + body.trim();
 		}
 		if (!command) return;
+		if (!(await db.claim(`msg:${message.id}`))) return;
 
 		const values = await parsePrefixArgs(message, command.options, rawArgs);
 		const ctx = new Context({ client, command, message, prefix, values });

@@ -5,6 +5,7 @@ const { buildWelcome } = require('../lib/welcome');
 module.exports = {
 	name: 'guildMemberAdd',
 	async run(client, member) {
+		if (!(await db.claim(`join:${member.guild.id}:${member.id}:${Math.floor(Date.now() / 60e3)}`))) return;
 		const config = await db.getConfig(member.guild.id);
 
 		// Autoroles (skip ones the bot can't give)

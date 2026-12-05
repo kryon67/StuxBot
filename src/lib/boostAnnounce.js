@@ -9,6 +9,7 @@ async function announceBoost(member, source) {
 	const now = Date.now();
 	if (now - (recent.get(key) || 0) < 15000) return;
 	recent.set(key, now);
+	if (!(await db.claim(`boost:${key}:${Math.floor(now / 60e3)}`))) return;
 
 	const b = (await db.getConfig(member.guild.id)).boost;
 	if (!b.enabled || !b.channel) {

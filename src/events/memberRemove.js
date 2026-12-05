@@ -5,6 +5,7 @@ const { embed, fillTemplate, COLORS } = require('../lib/util');
 module.exports = {
 	name: 'guildMemberRemove',
 	async run(client, member) {
+		if (!(await db.claim(`leave:${member.guild.id}:${member.id}:${Math.floor(Date.now() / 60e3)}`))) return;
 		const config = await db.getConfig(member.guild.id);
 		const l = config.leave;
 		if (!l.enabled || !l.channel) return;

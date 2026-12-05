@@ -110,7 +110,26 @@ async function init() {
 			winner_ids JSONB NOT NULL DEFAULT '[]'::jsonb
 		);
 		ALTER TABLE giveaways ADD COLUMN IF NOT EXISTS image TEXT;
+		CREATE TABLE IF NOT EXISTS handled_events (
+			key TEXT PRIMARY KEY,
+			at TIMESTAMPTZ NOT NULL DEFAULT now()
+		);
 	`);
+	// Forget old entries every 10 minutes
+	setInterval(() => {
+		pool.query("DELETE FROM handled_events WHERE at < now() - interval '1 hour'").catch(() => {});
+	}, 10 * 60e3).unref();
+}
+
+// Only one bot process handles each event: while Railway swaps deployments two copies run
+// for a moment, and both would reply. The first one to claim the key wins.
+async function claim(key) {
+	try {
+		const { rowCount } = await pool.query('INSERT INTO handled_events (key) VALUES ($1) ON CONFLICT DO NOTHING', [key]);
+		return rowCount === 1;
+	} catch {
+		return true; // database trouble: better to answer than stay silent
+	}
 }
 
 // Deep merge so new default keys appear for servers saved before they existed
@@ -151,6 +170,7 @@ async function updateConfig(guildId, patch) {
 }
 
 module.exports = {
+	claim,
 	DEFAULT_CONFIG,
 	getConfig,
 	init,
