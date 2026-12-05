@@ -9,7 +9,8 @@ Prefix: **`st`** (e.g. `st ban @user`). Every command also works with **`/`**, e
 | Moderation | ban, unban, kick, softban, timeout, untimeout, warn, warnings, clearwarns, purge, slowmode, lock, unlock, nick, role, roleall, unroleall, stoproleall |
 | Setup | prefix, welcome, leave, boost, autorole (`roleadd`), logs, automod, createroles, test, test1 |
 | Emojis & Stickers | emoji, sticker |
-| Utility | help, say, embed, avatar, banner, userinfo, serverinfo, roleinfo, membercount, ping, poll, 8ball, coinflip |
+| Utility | help, say, embed, avatar, banner, userinfo, serverinfo, roleinfo, membercount, ping, poll |
+| Fun | meme, 8ball, coinflip |
 | Giveaways | giveaway, gend, greroll |
 | Downloads | download |
 | Music | play, skip, stop, pause, resume, queue, nowplaying, volume, loop, shuffle |

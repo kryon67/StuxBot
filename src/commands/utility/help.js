@@ -5,6 +5,7 @@ const CATEGORY_NAMES = {
 	config: '⚙️ Setup',
 	server: '😀 Emojis & Stickers',
 	utility: '🧰 Utility',
+	fun: '😂 Fun',
 	giveaway: '🎉 Giveaways',
 	media: '📥 Downloads',
 	music: '🎵 Music',

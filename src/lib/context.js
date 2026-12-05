@@ -34,6 +34,26 @@ function toSlashOptions(options = []) {
 	});
 }
 
+// Find a member by username, display name or nickname (no @ needed).
+// Tries the longest run of words first so "cool guy reason" can match "cool guy".
+async function findMemberByName(guild, words) {
+	if (!words.length) return null;
+	const first = words[0].toLowerCase();
+	// Ask Discord for members whose name starts with the first word, plus whatever is cached
+	await guild.members.fetch({ limit: 50, query: first }).catch(() => null);
+	const names = m => [m.user.username, m.user.globalName, m.nickname, m.displayName]
+		.filter(Boolean).map(n => n.toLowerCase());
+	const members = [...guild.members.cache.values()];
+	for (let n = Math.min(4, words.length); n >= 1; n--) {
+		const wanted = words.slice(0, n).join(' ').toLowerCase();
+		const hit = members.find(m => names(m).includes(wanted));
+		if (hit) return { member: hit, used: n };
+	}
+	// Nothing exact: take the first name that starts with the first word
+	const partial = members.find(m => names(m).some(x => x.startsWith(first)));
+	return partial && first.length >= 3 ? { member: partial, used: 1 } : null;
+}
+
 const idFrom = (token, re) => token?.match(re)?.[1] ?? (/^\d{17,20}$/.test(token ?? '') ? token : null);
 
 // Parse prefix arguments in the order the command declares its options
@@ -70,6 +90,13 @@ async function parsePrefixArgs(message, options = [], raw) {
 				if (id) {
 					if (o.type === 'member') value = await message.guild.members.fetch(id).catch(() => null);
 					else value = await message.client.users.fetch(id).catch(() => null);
+					break;
+				}
+				// Plain name: "st kick fesco2" or a display name with spaces
+				const found = await findMemberByName(message.guild, rest.split(/\s+/).filter(Boolean));
+				if (found) {
+					for (let i = 1; i < found.used; i++) take();
+					value = o.type === 'member' ? found.member : found.member.user;
 				}
 				break;
 			}
