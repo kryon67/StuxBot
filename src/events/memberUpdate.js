@@ -1,17 +1,15 @@
-// Detect new server boosts
-const db = require('../lib/db');
-const { buildBoost } = require('../lib/welcome');
+// Detect a member's first boost (premiumSince goes from empty to a date)
+const { announceBoost } = require('../lib/boostAnnounce');
 
 module.exports = {
 	name: 'guildMemberUpdate',
 	async run(client, oldMember, newMember) {
-		const started = !oldMember.premiumSince && newMember.premiumSince;
+		const since = newMember.premiumSinceTimestamp;
+		// Old member data unknown (not cached): count it only if the boost started just now
+		const started = oldMember.partial
+			? since && Date.now() - since < 60000
+			: !oldMember.premiumSince && newMember.premiumSince;
 		if (!started) return;
-		const config = await db.getConfig(newMember.guild.id);
-		const b = config.boost;
-		if (!b.enabled || !b.channel) return;
-		const channel = newMember.guild.channels.cache.get(b.channel);
-		if (!channel?.isTextBased()) return;
-		await channel.send(await buildBoost(newMember, b)).catch(err => console.error('[boost]', err.message));
+		await announceBoost(newMember, 'member update');
 	},
 };
