@@ -10,7 +10,7 @@ Prefix: **`st`** (e.g. `st ban @user`). Every command also works with **`/`**, e
 | Setup | prefix, welcome, leave, boost, autorole (`roleadd`), logs, automod, createroles, test, test1 |
 | Emojis & Stickers | emoji, sticker |
 | Utility | help, say, embed, avatar, banner, userinfo, serverinfo, roleinfo, membercount, ping, poll |
-| Fun | meme, 8ball, coinflip |
+| Fun | edit (AI), meme, 8ball, coinflip |
 | Giveaways | giveaway, gend, greroll |
 | Downloads | download |
 | Music | play, skip, stop, pause, resume, queue, nowplaying, volume, loop, shuffle |
@@ -26,6 +26,6 @@ Prefix: **`st`** (e.g. `st ban @user`). Every command also works with **`/`**, e
 
 ## Deploy (Railway)
 
-Variables: `DISCORD_TOKEN`, `DATABASE_URL` (Postgres). The Docker image includes ffmpeg and yt-dlp.
+Variables: `DISCORD_TOKEN`, `DATABASE_URL` (Postgres), `GEMINI_API_KEY` (for `st edit`, optional `GEMINI_IMAGE_MODEL`). The Docker image includes ffmpeg and yt-dlp.
 
 The bot needs the **Server Members** and **Message Content** intents enabled in the Developer Portal.

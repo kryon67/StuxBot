@@ -41,4 +41,32 @@ async function forSticker(url) {
 	return { buffer: png, name: 'sticker.png' };
 }
 
-module.exports = { forEmoji, forSticker };
+// First image in a message: attachment, embed image or sticker
+function imageFrom(msg) {
+	const file = msg.attachments.find(a => a.contentType?.startsWith('image/') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(a.name ?? ''));
+	if (file) return file.url;
+	const e = msg.embeds.find(x => x.image?.url || x.thumbnail?.url);
+	if (e) return e.image?.url ?? e.thumbnail.url;
+	const st = msg.stickers.first();
+	if (st && st.format !== 3) return st.url; // 3 = Lottie, not an image
+	return null;
+}
+
+// Image for a command: attachment > replied message > last image in the channel
+async function findImage(ctx, attachment) {
+	if (attachment?.url) return attachment.url;
+	if (ctx.message?.reference?.messageId) {
+		const ref = await ctx.message.fetchReference().catch(() => null);
+		const url = ref && imageFrom(ref);
+		if (url) return url;
+	}
+	const recent = await ctx.channel.messages.fetch({ limit: 50 }).catch(() => null);
+	for (const m of recent?.values() ?? []) {
+		if (ctx.message && m.id === ctx.message.id) continue;
+		const url = imageFrom(m);
+		if (url) return url;
+	}
+	return null;
+}
+
+module.exports = { findImage, forEmoji, forSticker, imageFrom };

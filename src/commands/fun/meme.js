@@ -1,18 +1,8 @@
 const { AttachmentBuilder } = require('discord.js');
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 require('../../lib/card'); // registers the StuxBold font
+const { findImage } = require('../../lib/image');
 const { fail } = require('../../lib/util');
-
-// First image in a message: attachment, embed image or sticker
-function imageFrom(msg) {
-	const file = msg.attachments.find(a => a.contentType?.startsWith('image/') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(a.name ?? ''));
-	if (file) return file.url;
-	const e = msg.embeds.find(x => x.image?.url || x.thumbnail?.url);
-	if (e) return e.image?.url ?? e.thumbnail.url;
-	const st = msg.stickers.first();
-	if (st && st.format !== 3) return st.url; // 3 = Lottie, not an image
-	return null;
-}
 
 // Split text into lines that fit, shrinking the font if needed
 function layout(ctx, text, width, maxHeight, start) {
@@ -72,20 +62,7 @@ module.exports = {
 		const bottom = (i === -1 ? '' : raw.slice(i + 1)).trim();
 		if (!top && !bottom) return ctx.reply(fail('Write some text.'));
 
-		// Image: attachment > replied message > last image in the channel
-		let url = ctx.get('image')?.url ?? null;
-		if (!url && ctx.message?.reference?.messageId) {
-			const ref = await ctx.message.fetchReference().catch(() => null);
-			if (ref) url = imageFrom(ref);
-		}
-		if (!url) {
-			const recent = await ctx.channel.messages.fetch({ limit: 50 }).catch(() => null);
-			for (const m of recent?.values() ?? []) {
-				if (ctx.message && m.id === ctx.message.id) continue;
-				url = imageFrom(m);
-				if (url) break;
-			}
-		}
+		const url = await findImage(ctx, ctx.get('image'));
 		if (!url) return ctx.reply(fail('I couldn\'t find an image. Attach one or reply to one.'));
 
 		await ctx.defer();
