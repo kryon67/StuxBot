@@ -101,10 +101,15 @@ client.on('messageCreate', async message => {
 		const [rawName] = body.trim().split(/\s+/);
 		if (!rawName) return;
 		const name = rawName.toLowerCase();
-		const command = client.commands.get(name) ?? client.commands.get(client.aliases.get(name));
+		let command = client.commands.get(name) ?? client.commands.get(client.aliases.get(name));
+		let rawArgs = body.trim().slice(rawName.length);
+		// Not a command but a sentence ("st what time is it in Tijuana"): ask the AI
+		if (!command && body.trim().split(/\s+/).length >= 3) {
+			command = client.commands.get('ask');
+			rawArgs = ' ' + body.trim();
+		}
 		if (!command) return;
 
-		const rawArgs = body.trim().slice(rawName.length);
 		const values = await parsePrefixArgs(message, command.options, rawArgs);
 		const ctx = new Context({ client, command, message, prefix, values });
 		await execute(command, ctx);
