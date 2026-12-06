@@ -5,7 +5,7 @@ const { imageFrom } = require('../../lib/image');
 
 module.exports = {
 	name: 'tts',
-	aliases: ['say', 'speak'],
+	aliases: ['speak'],
 	description: 'Turn text into a voice message (audio file)',
 	usage: '<text>   |   config <language>',
 	extra: [
