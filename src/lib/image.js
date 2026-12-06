@@ -1,6 +1,8 @@
 // Download an image and fit it to Discord's emoji / sticker limits
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 
+const VIDEO_EXT = /\.(mp4|mov|webm|mkv|m4v)(\?|$)/i;
+
 async function fetchImage(url) {
 	const res = await fetch(url);
 	if (!res.ok) throw new Error(`Couldn't download the image (${res.status}).`);
@@ -29,12 +31,42 @@ async function forEmoji(url) {
 	return squarePng(buffer, 128);
 }
 
-// Sticker: PNG/APNG/GIF, 320x320, max 512 KB
+// Animated GIF or video -> GIF that fits a sticker (max 320 px, 512 KB), smaller each try
+async function animatedForSticker(buffer, ext) {
+	const fs = require('node:fs');
+	const os = require('node:os');
+	const path = require('node:path');
+	const { run } = require('./media');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stuxstk-'));
+	try {
+		const src = path.join(dir, `in.${ext}`);
+		const out = path.join(dir, 'out.gif');
+		fs.writeFileSync(src, buffer);
+		for (const [side, fps, secs] of [[320, 15, 6], [300, 12, 5], [256, 10, 4], [200, 8, 3], [160, 8, 3]]) {
+			// fit inside a side x side square keeping the ratio, transparent padding
+			const filter = `fps=${fps},scale=${side}:${side}:force_original_aspect_ratio=decrease:flags=lanczos,split[a][b];[a]palettegen=reserve_transparent=1:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`;
+			await run('ffmpeg', ['-y', '-v', 'error', '-t', String(secs), '-i', src, '-filter_complex', filter, '-loop', '0', out], { timeoutMs: 120e3 });
+			const gif = fs.readFileSync(out);
+			if (gif.length <= 512 * 1024) return gif;
+		}
+		throw new Error('that animation is too big even after shrinking it, try a shorter one');
+	} finally {
+		fs.rmSync(dir, { force: true, recursive: true });
+	}
+}
+
+// Sticker: PNG/APNG/GIF, 320x320, max 512 KB. GIFs and videos are shrunk to fit.
 async function forSticker(url) {
-	const { buffer, isGif } = await fetchImage(url);
-	if (isGif) {
-		if (buffer.length > 512 * 1024) throw new Error('That GIF is bigger than 512 KB, Discord won\'t accept it as a sticker.');
-		return { buffer, name: 'sticker.gif' };
+	const res = await fetch(url);
+	if (!res.ok) throw new Error(`Couldn't download the image (${res.status}).`);
+	const type = res.headers.get('content-type') ?? '';
+	const buffer = Buffer.from(await res.arrayBuffer());
+	const isGif = type.includes('gif') || /\.gif(\?|$)/i.test(url);
+	const isVideo = type.startsWith('video/') || VIDEO_EXT.test(url);
+	if (isGif || isVideo) {
+		if (isGif && buffer.length <= 512 * 1024) return { buffer, name: 'sticker.gif' };
+		const ext = isGif ? 'gif' : (url.match(VIDEO_EXT)?.[1] ?? 'mp4').toLowerCase();
+		return { buffer: await animatedForSticker(buffer, ext), name: 'sticker.gif' };
 	}
 	let png = await squarePng(buffer, 320);
 	if (png.length > 512 * 1024) png = await squarePng(buffer, 240);
@@ -56,7 +88,10 @@ function imageFrom(msg) {
 async function repliedImage(ctx) {
 	if (!ctx.message?.reference?.messageId) return null;
 	const ref = await ctx.message.fetchReference().catch(() => null);
-	return ref ? imageFrom(ref) : null;
+	if (!ref) return null;
+	// a GIF/video (also Tenor/Giphy embeds) wins over a still preview
+	const media = mediaFrom(ref);
+	return media?.url ?? imageFrom(ref);
 }
 
 // Image for a command: attachment > replied message > last image in the channel
@@ -79,8 +114,6 @@ async function findImage(ctx, attachment) {
 // ---------------------------------------------------------------------------
 // Media pickers for st gif / stealemoji / stealsticker
 // ---------------------------------------------------------------------------
-
-const VIDEO_EXT = /\.(mp4|mov|webm|mkv|m4v)(\?|$)/i;
 
 // Custom emojis written in a text: [{ animated, id, name, url }]
 function emojisIn(text = '') {

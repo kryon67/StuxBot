@@ -4,7 +4,7 @@ const { ok, fail } = require('../../lib/util');
 module.exports = {
 	name: 'sticker',
 	aliases: ['addsticker'],
-	description: 'Create a sticker from an image (attach it) or an image link',
+	description: 'Create a sticker from an image, GIF or video (attach it, reply to it, or send a link)',
 	usage: '<name> (attach an image)',
 	perms: ['ManageGuildExpressions'],
 	options: [
