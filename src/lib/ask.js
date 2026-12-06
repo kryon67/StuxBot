@@ -273,7 +273,7 @@ For "why did a price go up/down": give the actual % change, then the likely reas
 	return { answer, sources };
 }
 
-module.exports = { getAccountId, detectLang, ask, hasAI: () => !!process.env.CF_API_TOKEN };
+module.exports = { detectLang, ask, hasAI: () => !!process.env.CF_API_TOKEN };
 
 // Startup check: log which live data sources are reachable from the server (no AI cost)
 if (process.env.CF_API_TOKEN) {

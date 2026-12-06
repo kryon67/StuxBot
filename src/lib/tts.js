@@ -10,7 +10,7 @@ const {
 	StreamType,
 	VoiceConnectionStatus,
 } = require('@discordjs/voice');
-const { detectLang, getAccountId } = require('./ask');
+const { detectLang } = require('./ask');
 
 // Languages the user can pick: code -> name
 const LANGS = {
@@ -179,29 +179,4 @@ function speak(guildId, text, lang) {
 	pump(s);
 }
 
-// Read the text in an image (or describe it if there is none) with Cloudflare vision
-async function readImage(url, langName) {
-	const sharp = require('sharp');
-	const res = await fetch(url, { signal: AbortSignal.timeout(15e3) });
-	if (!res.ok) throw new Error(`couldn't download the image (${res.status})`);
-	const jpg = await sharp(Buffer.from(await res.arrayBuffer()), { animated: false })
-		.resize(896, 896, { fit: 'inside', withoutEnlargement: true })
-		.jpeg({ quality: 82 })
-		.toBuffer();
-	const out = await fetch(`https://api.cloudflare.com/client/v4/accounts/${await getAccountId()}/ai/run/@cf/llava-hf/llava-1.5-7b-hf`, {
-		body: JSON.stringify({
-			image: [...jpg],
-			max_tokens: 300,
-			prompt: `Read all the text written in this image, exactly as it appears. If there is no text, describe the image in one short sentence in ${langName}. Answer with only that, nothing else.`,
-		}),
-		headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, 'Content-Type': 'application/json' },
-		method: 'POST',
-		signal: AbortSignal.timeout(45e3),
-	});
-	const json = await out.json().catch(() => ({}));
-	const text = json.result?.description ?? json.result?.response;
-	if (!out.ok || !text) throw new Error(json.errors?.[0]?.message ?? 'the AI could not read the image');
-	return String(text).trim();
-}
-
-module.exports = { readImage, LANGS, noteLocale, clean, join, langFor, leave, parseLang, sessions, speak, synth };
+module.exports = { LANGS, noteLocale, clean, join, langFor, leave, parseLang, sessions, speak, synth };
