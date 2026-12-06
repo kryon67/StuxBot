@@ -131,9 +131,13 @@ async function parsePrefixArgs(message, options = [], raw) {
 			}
 			default: {
 				if (o.choices) {
-					const list = o.choices.map(c => (typeof c === 'string' ? c : c.value));
-					const hit = list.find(c => c.toLowerCase() === token.toLowerCase());
-					if (hit) value = hit;
+					// Accept the choice value ("es") or its name ("Spanish")
+					const hit = o.choices.find(c => {
+						const val = typeof c === 'string' ? c : c.value;
+						const nm = typeof c === 'string' ? c : c.name;
+						return val.toLowerCase() === token.toLowerCase() || String(nm).toLowerCase() === token.toLowerCase();
+					});
+					if (hit) value = typeof hit === 'string' ? hit : hit.value;
 				} else {
 					value = token;
 				}
