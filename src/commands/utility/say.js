@@ -15,9 +15,13 @@ module.exports = {
 		const text = (ctx.get('text') ?? '').slice(0, 2000);
 		// Files: the slash option, or everything attached to the message
 		const files = [];
-		const opt = ctx.get('image');
-		if (opt?.url) files.push({ attachment: opt.url, name: opt.name });
-		for (const a of ctx.message?.attachments?.values() ?? []) files.push({ attachment: a.url, name: a.name });
+		if (ctx.message) {
+			// Prefix command: the "image" option is just the first attachment, so use the list only
+			for (const a of ctx.message.attachments.values()) files.push({ attachment: a.url, name: a.name });
+		} else {
+			const opt = ctx.get('image');
+			if (opt?.url) files.push({ attachment: opt.url, name: opt.name });
+		}
 		// Replying to a message with media and no file of your own: send that media
 		if (!files.length && ctx.message?.reference?.messageId) {
 			const ref = await ctx.message.fetchReference().catch(() => null);
