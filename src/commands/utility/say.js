@@ -18,10 +18,12 @@ module.exports = {
 		const opt = ctx.get('image');
 		if (opt?.url) files.push({ attachment: opt.url, name: opt.name });
 		for (const a of ctx.message?.attachments?.values() ?? []) files.push({ attachment: a.url, name: a.name });
-		// Replying to a message with an image and no file of your own: send that image
+		// Replying to a message with media and no file of your own: send that media
 		if (!files.length && ctx.message?.reference?.messageId) {
 			const ref = await ctx.message.fetchReference().catch(() => null);
-			const url = ref && imageFrom(ref);
+			// Every attachment of that message (images, videos, files), else its embed/sticker image
+			for (const att of ref?.attachments?.values() ?? []) files.push({ attachment: att.url, name: att.name });
+			const url = ref && !files.length && imageFrom(ref);
 			if (url) files.push({ attachment: url });
 		}
 		if (!text && !files.length) {
