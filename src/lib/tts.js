@@ -80,9 +80,35 @@ async function synth(text, lang) {
 	return Buffer.concat(buffers);
 }
 
-// Language to use for a person: their saved one, else guess from the text
+// Discord locale ("pt-BR", "es-419", "en-US") -> TTS language code or null
+function fromLocale(locale) {
+	if (!locale) return null;
+	if (/^zh/i.test(locale)) return 'zh-CN';
+	const base = String(locale).split('-')[0].toLowerCase();
+	return LANGS[base] ? base : null;
+}
+
+// Language to use for a person, in order:
+// 1) the one they chose (st tts config), 2) their Discord account language
+// (seen on any slash command), 3) a guess from the text
 function langFor(config, userId, text) {
-	return config.tts?.users?.[userId] || (detectLang ? detectLang(text) : 'en') || 'en';
+	return config.tts?.users?.[userId]
+		|| fromLocale(config.tts?.locales?.[userId])
+		|| (detectLang ? detectLang(text) : 'en')
+		|| 'en';
+}
+
+// Remember the account language of whoever uses a slash command
+const seenLocale = new Map();
+async function noteLocale(db, guildId, userId, locale) {
+	const lang = fromLocale(locale);
+	if (!lang || seenLocale.get(userId) === lang) return;
+	seenLocale.set(userId, lang);
+	try {
+		await db.updateConfig(guildId, { tts: { locales: { [userId]: lang } } });
+	} catch (err) {
+		console.error('[tts locale]', err.message);
+	}
 }
 
 // ---- Voice sessions (st join) ----
@@ -153,4 +179,4 @@ function speak(guildId, text, lang) {
 	pump(s);
 }
 
-module.exports = { LANGS, clean, join, langFor, leave, parseLang, sessions, speak, synth };
+module.exports = { LANGS, noteLocale, clean, join, langFor, leave, parseLang, sessions, speak, synth };

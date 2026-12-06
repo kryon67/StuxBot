@@ -10,6 +10,7 @@ module.exports = {
 	extra: [
 		'`st tts hello everyone` sends an audio saying it',
 		'`st tts config spanish` sets the language you speak (also `/ttsconfig`)',
+		'By default it uses your Discord account language (e.g. Brazil -> Portuguese).',
 		'Languages: ' + Object.values(tts.LANGS).join(', '),
 	].join('\n'),
 	options: [{ name: 'text', type: 'string', required: true, rest: true, description: 'What to say' }],

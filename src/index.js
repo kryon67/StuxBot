@@ -137,6 +137,8 @@ client.on('interactionCreate', async interaction => {
 			const command = client.commands.get(interaction.commandName);
 			if (!command || !interaction.guild) return;
 			const config = await db.getConfig(interaction.guild.id);
+			// Learn the user's Discord language for TTS (not saved if they picked one)
+			require('./lib/tts').noteLocale(db, interaction.guild.id, interaction.user.id, interaction.locale).catch(() => {});
 			const ctx = new Context({ client, command, interaction, prefix: config.prefix || 'st' });
 			await execute(command, ctx);
 		} else if (interaction.isButton()) {
