@@ -91,6 +91,18 @@ client.on('messageCreate', async message => {
 
 		const prefix = config.prefix || 'st';
 		const content = message.content;
+
+		// Voice chat reading (st join): speak what members write in the voice channel chat
+		{
+			const tts = require('./lib/tts');
+			const s = tts.sessions.get(message.guild.id);
+			const isCmd = content.toLowerCase().startsWith(prefix.toLowerCase() + ' ') || /^<@!?\d+>/.test(content);
+			if (s && message.channel.id === s.channelId && !isCmd && message.member?.voice?.channelId === s.channelId) {
+				const text = tts.clean(content, message).slice(0, 400);
+				if (text) tts.speak(message.guild.id, text, tts.langFor(config, message.author.id, text));
+				return;
+			}
+		}
 		const lower = content.toLowerCase();
 		const mention = new RegExp(`^<@!?${client.user.id}>\\s*`);
 		let body;

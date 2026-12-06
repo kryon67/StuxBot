@@ -96,6 +96,8 @@ async function playNext(q) {
 async function getQueue(ctx, voiceChannel) {
 	let q = queues.get(ctx.guild.id);
 	if (q) return q;
+	// A TTS session uses the same voice connection slot: close it first
+	require('./tts').leave(ctx.guild.id);
 
 	const connection = joinVoiceChannel({
 		adapterCreator: ctx.guild.voiceAdapterCreator,
