@@ -68,6 +68,14 @@ async function parsePrefixArgs(message, options = [], raw) {
 	};
 	const peek = () => rest.match(/^(\S+)/)?.[1] ?? null;
 
+	// Replying to someone counts as tagging them (first user/member option only)
+	let replyUser = null;
+	if (message.reference?.messageId) {
+		const ref = await message.fetchReference().catch(() => null);
+		if (ref && !ref.webhookId) replyUser = ref.author;
+	}
+	let replyUsed = false;
+
 	// Attachments come from the message, not the text
 	for (const o of options) {
 		if (o.type === 'attachment' && message.attachments.size) values.set(o.name, message.attachments.first());
@@ -75,6 +83,18 @@ async function parsePrefixArgs(message, options = [], raw) {
 
 	for (const o of options) {
 		if (o.type === 'attachment') continue;
+		const isUserOpt = o.type === 'user' || o.type === 'member';
+		if (isUserOpt && replyUser && !replyUsed) {
+			// A mention or id in the text still wins; otherwise use the replied author
+			const t = peek();
+			if (!idFrom(t, /^<@!?(\d+)>$/)) {
+				replyUsed = true;
+				values.set(o.name, o.type === 'member'
+					? await message.guild.members.fetch(replyUser.id).catch(() => null)
+					: replyUser);
+				continue;
+			}
+		}
 		if (!rest) break;
 		if (o.rest) {
 			values.set(o.name, rest);
@@ -88,6 +108,7 @@ async function parsePrefixArgs(message, options = [], raw) {
 			case 'member': {
 				const id = idFrom(token, /^<@!?(\d+)>$/);
 				if (id) {
+					replyUsed = true;
 					if (o.type === 'member') value = await message.guild.members.fetch(id).catch(() => null);
 					else value = await message.client.users.fetch(id).catch(() => null);
 					break;
