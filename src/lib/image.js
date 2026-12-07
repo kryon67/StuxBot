@@ -44,7 +44,7 @@ async function animatedForSticker(buffer, ext) {
 		fs.writeFileSync(src, buffer);
 		for (const [side, fps, secs] of [[320, 15, 6], [300, 12, 5], [256, 10, 4], [200, 8, 3], [160, 8, 3]]) {
 			// fit inside a side x side square keeping the ratio, transparent padding
-			const filter = `fps=${fps},scale=${side}:${side}:force_original_aspect_ratio=decrease:flags=lanczos,split[a][b];[a]palettegen=reserve_transparent=1:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`;
+			const filter = `fps=${fps},scale=${side}:${side}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba,pad=${side}:${side}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,split[a][b];[a]palettegen=reserve_transparent=1:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`;
 			await run('ffmpeg', ['-y', '-v', 'error', '-t', String(secs), '-i', src, '-filter_complex', filter, '-loop', '0', out], { timeoutMs: 120e3 });
 			const gif = fs.readFileSync(out);
 			if (gif.length <= 512 * 1024) return gif;
