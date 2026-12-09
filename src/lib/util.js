@@ -20,11 +20,11 @@ const ok = text => ({ embeds: [embed(COLORS.success).setDescription(`✅ ${text}
 const fail = text => ({ embeds: [embed(COLORS.error).setDescription(`❌ ${text}`)] });
 const info = text => ({ embeds: [embed(COLORS.primary).setDescription(text)] });
 
-// "10m", "2h", "1d", "1h30m", "45s", "2w" -> milliseconds (null if invalid)
+// "10m", "2h", "1d", "1h30m", "45s", "2w", "1mo" (30 days), "1y" (365 days) -> milliseconds (null if invalid)
 function parseDuration(input) {
 	if (!input) return null;
-	const re = /(\d+)\s*(s|seg|m|min|h|hr|d|w)/gi;
-	const unit = { d: 864e5, h: 36e5, hr: 36e5, m: 6e4, min: 6e4, s: 1e3, seg: 1e3, w: 6048e5 };
+	const re = /(\d+)\s*(seg|s|mo|min|m|hr|h|d|w|y)/gi;
+	const unit = { d: 864e5, h: 36e5, hr: 36e5, m: 6e4, min: 6e4, s: 1e3, seg: 1e3, w: 6048e5, mo: 2592e6, y: 31536e6 };
 	let total = 0;
 	let match;
 	let matched = '';

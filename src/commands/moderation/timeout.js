@@ -17,7 +17,7 @@ module.exports = {
 		const member = ctx.get('user');
 		const ms = parseDuration(ctx.get('duration'));
 		const reason = ctx.get('reason') || 'No reason';
-		if (!ms || ms > 28 * 864e5) return ctx.reply(fail('Invalid duration. Use something like 10m, 2h or 1d (max 28d).'));
+		if (!ms || ms > 28 * 864e5) return ctx.reply(fail('Invalid duration. Use something like 10m, 2h, 1d or 2w (the maximum is 28 days, so months and years are not allowed).'));
 		const err = canAct(ctx, member, 'timeout');
 		if (err) return ctx.reply(fail(err));
 		if (!member.moderatable) return ctx.reply(fail('I can\'t timeout that member.'));
