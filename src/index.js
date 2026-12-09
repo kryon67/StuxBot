@@ -143,6 +143,9 @@ client.on('interactionCreate', async interaction => {
 			await execute(command, ctx);
 		} else if (interaction.isButton()) {
 			if (interaction.customId.startsWith('gw:')) await require('./lib/giveaways').onButton(interaction);
+			else if (interaction.customId === 'rd:answer') await require('./lib/riddles').onButton(interaction);
+		} else if (interaction.isModalSubmit()) {
+			if (interaction.customId.startsWith('rd:m:')) await require('./lib/riddles').onModal(interaction);
 		}
 	} catch (err) {
 		console.error('[interactionCreate]', err);
